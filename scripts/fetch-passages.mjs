@@ -122,7 +122,10 @@ function* units(raw, work) {
   const body = authorText(stripGutenberg(raw), work);
   let year = null;
   for (const para of paragraphs(body)) {
-    let lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
+    // trailing line numbers in annotated poetry editions ("convey 655")
+    // (poetry only; editors number every fifth or tenth line)
+    const stripNo = (l) => (work.kind === 'poetry' ? l.replace(/(\S)\s+(\d{1,4})$/, (m, c, n) => (Number(n) % 5 === 0 ? c : m)) : l);
+    let lines = para.split('\n').map((l) => stripNo(l.trim())).filter(Boolean);
     if (!lines.length) continue;
     // editors' notes in annotated editions (numbered notes, "Note:", editors' names)
     if (work.footnotes && (/^\d/.test(lines[0]) || /Note:|Milman|Guizot|Wenck|\bM\. /.test(para))) continue;
@@ -200,7 +203,7 @@ async function main() {
   };
   // Early-modern spelling (haue, vs, vpon) is authentic but hard for learners: prefer a modernised edition.
   const oldSpelling = (t) => {
-    const n = (t.match(/\b(haue|vs|vpon|loue|selfe|onely|beene|owne|giue|euer|neuer|ouer)\b/g) || []).length;
+    const n = (t.match(/\b(haue|vs|vpon|loue|selfe|onely|beene|owne|giue|euer|neuer|ouer|thir|somtimes|vertue|mee|hee|shee|wee|eeven|farr|ayre|goe)\b/g) || []).length;
     return n / Math.max(1, t.length / 1000) > 0.6;
   };
   for (const work of works) {

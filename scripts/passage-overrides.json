@@ -1,45 +1,145 @@
 {
-  "_about": "Sense filters from a manual review. 'require': a passage must match this pattern (the right part of speech and today's meaning). 'exclude': passage ids (see scripts/review/passages.txt) that use an older or different sense.",
-
-  "novel": { "require": "\\b(quite|so|very|entirely|wholly|perfectly|altogether|something|such a|a|the|this) novel (principle|position|idea|ideas|situation|world|experience|method|methods|feature|features|kind|sort|form|forms|sensation|scheme|plan|theory|doctrine|proposal|mode|effect|feeling|feelings|character|circumstances|spectacle|undertaking|thought|thoughts|object|objects|aspect|view|sight|conditions|thing|things|arrangement|problem|question|device|expedient)\\b|\\b(quite|so|very|entirely|wholly|perfectly|altogether|something) novel\\b" },
-  "objective": { "require": "\\bobjective (reality|truth|truths|fact|facts|existence|world|test|evidence|standard|standards|view|change|validity|knowledge|character|nature|conditions|order|value|values|judgment|judgement|criterion|point of view|account|analysis)\\b|\\b(purely|wholly|strictly|more|less|quite|perfectly|entirely) objective\\b" },
-  "trigger": { "require": "\\b(triggered|triggering|to trigger|(will|would|may|might|could|can|could) trigger|triggers (a|an|the|off))\\b" },
-  "tackle": { "require": "\\b(tackled|tackling (the|a|an|this|that|it|these|those)|(to|who|they|we|I|you|must|will|would|could|should|cannot|can) tackle)\\b" },
-  "hamper": { "require": "\\b(hampered|hampering|(to|would|will|might|may|could|lest we|not|should) hamper)\\b" },
-  "foster": { "require": "\\b(fostered|fostering|fosters|(to|not|do not|will|would|may|might|should|must) foster|foster (the|a|an|these|those|this|that|such|our|their|his|her|its|habits|ideas|prejudices|ignorance|feelings|hopes))\\b", "exclude": [] },
-  "manifest": { "require": "\\b(manifested|manifesting|manifests|to manifest|manifest (itself|themselves|himself|herself))\\b" },
-  "deliberate": { "require": "(?<!\\bto )\\bdeliberate\\b(?! (on|upon|whether|about|and act|together))" },
-  "elaborate": { "require": "\\b(elaborated|elaborating|elaborates|to elaborate)\\b|(?<!\\b(an|the|very|so|most|more|less|a) )\\belaborate (on|upon)\\b" },
-  "articulate": { "require": "\\b(to articulate|articulates|articulating)\\b|\\barticulated (by|the|a|his|her|its|their|it|them|in)\\b" },
-  "advocate": { "require": "\\b(advocated|advocating|to advocate|(we|I|they|you|who|he|she|would|will|should|must|cannot|can|do|does|did|not) advocates?)\\b" },
-  "attribute": { "require": "(?<!\\b(an|the|one|its|his|her|their|this|that|every|essential|chief|first) )\\battribut(e|es|ed|ing)\\b[^.;:]{0,70}\\bto\\b" },
-  "exploit": { "require": "\\b(exploited|exploiting|to exploit|(would|will|can|could|may|might|must|should|not|they|we|who) exploit)\\b|(?<!\\b(an?|the|this|that|his|her|their|first|last|great|artistic|such an|whose|its) )\\bexploit (these|the|this|that|those|their|its|his|her|our|it|them)\\b" },
-  "offset": { "require": "\\b(offset by|to offset|(would|will|could|might|may|can|must|should|not) offset|offsetting|offsets (the|a|an|this|that|it|any))\\b" },
-  "convey": { "require": "\\bconvey(s|ed|ing)?\\b[^.;]{0,45}\\b(idea|ideas|impression|impressions|meaning|notion|notions|sense|feeling|feelings|message|thought|thoughts|information|knowledge|truth|quality|image|picture|warning|thanks|regards|sentiment|sentiments|intelligence|expression|emotion|emotions|views|opinion|lesson|moral|character|spirit)\\b|\\b(idea|ideas|impression|meaning|notion|sense|message|thought|thoughts|truth|information|words)\\b[^.;]{0,50}\\bconvey" },
-  "integral": { "require": "\\bintegral (part|parts|portion|element|elements|component|member|feature|piece|whole|unit)\\b|\\bintegral to\\b" },
-  "redundant": { "require": "\\bredundant (capital|population|surplus|stock|labour|labor|hands|workmen|workers|millions|twenty|words|clause|phrase|expression|expressions|money|produce)\\b" },
-  "sanguine": { "require": "\\bsanguine (hopes|hope|expectation|expectations|anticipations|anticipation|temper|disposition|mood|views|view|belief|confidence|spirit|friends|writers|in|about|of|that|as to|man|men|nature)\\b|\\b(too|so|very|less|more|not be|be|was|were|is|am|most|rather|less) sanguine\\b" },
-  "salient": { "require": "\\bsalient (point|points|feature|features|characteristic|characteristics|fact|facts|trait|traits|aspect|aspects|quality|qualities|and|ones|elements|details)\\b|\\b(are|is|were|was|sufficiently|most) salient\\b" },
-  "decline": { "require": "\\b(declined|declining|declines|to decline|(would|will|did|must|may|might|could|should|not|cannot|they|we|I|you|he|she) decline)\\b" },
-  "sophisticated": { "require": "\\bsophisticated (witnesses|form|forms|new|world|people|society|taste|tastes|audience|machinery|technology|methods|method|reader|readers|man|woman|men|women|young|city|town|manner|air|person|persons|circles)\\b|\\b(so|more|most|highly|very|too|less|rather) sophisticated\\b" },
-  "wanton": { "require": "\\bwanton (abuse|destruction|cruelty|cruelties|violence|attack|attacks|act|acts|waste|outrage|outrages|insult|insults|slaughter|aggression|murder|murders|mischief|barbarity|tyranny|injury|injuries|disregard|sacrifice|bloodshed|ravages|devastation|exercise|use|display|massacre|oppression|persecution)\\b" },
-  "candid": { "require": "\\bcandid (view|account|admission|confession|answer|reply|opinion|statement|truth|criticism|friend|talk|conversation|assessment|acknowledgment|acknowledgement|avowal|letter|remark|remarks|eyes)\\b|\\b(to be|quite|very|perfectly|be|was|is|more|so) candid\\b" },
-  "egregious": { "require": "\\begregious (folly|flattery|blunder|blunders|error|errors|mistake|mistakes|fool|fools|nonsense|absurdity|absurdities|vanity|ass|lie|lies|failure|instance|example|abuse|abuses|stupidity|ignorance|impertinence|conceit|blockhead|coxcomb|nonsense)\\b" },
-  "mercurial": { "require": "\\bmercurial (Ladislaw|cast|temper|temperament|nature|disposition|character|mood|moods|or sedate|people|race|genius|youth|man|fellow)\\b|\\b(our|so|more|less|very) mercurial\\b" },
-  "volatile": { "require": "\\bvolatile (opinions|temper|temperament|nature|disposition|character|mood|moods|market|markets|situation|truth|prices|mind|minds|people|race|French|crowd|populace|public|friend|youth|fancy|imagination|affections|heart)\\b|\\b(so|too|very|was|is|am|I|more|less) volatile\\b(?! (salt|salts|oil|oils|alkali|spirit|spirits|substance|substances|parts|matter|liquid))" },
-  "bolster": { "require": "\\b(bolstered|bolstering|to bolster|bolsters (you|up|him|her|it|the|a|their|them)|bolster(ed)? up)\\b" },
-  "mundane": { "require": "\\bmundane (routine|task|tasks|details|detail|chores|concerns|business|reality|realities|affairs|matters|things|duties|life|existence|cares)\\b" },
-  "polemic": { "require": "\\b(a|the|his|her|their|this|fierce|bitter|violent|long) polemic (against|on|upon|with)\\b|\\bpolemics against\\b" },
-  "refrain": { "require": "\\b(refrain(s|ed|ing)? from|to refrain)\\b" },
-  "warrant": { "require": "\\b(not|hardly|fully|scarcely|amply|well|perfectly) warranted\\b|\\bwarranted (by|in)\\b|\\bwarrants? (a|an|the|further|such|this|that|their|his|her|its|our|any)? ?(conclusion|belief|assumption|hope|expectation|expectations|interference|action|measure|measures|intervention|attention|investigation|confidence|suspicion|claim|claims|inference|severity|it)\\b" },
-
-  "flaw": { "exclude": ["19c8lcg"] },
-  "spurious": { "exclude": ["ok2pgb"] },
-  "indifferent": { "exclude": ["1r4aff2"] },
-  "integrity": { "exclude": ["qwgglh"] },
-  "perspective": { "exclude": ["1cjo3b6"] },
-  "thorough": { "exclude": ["1p3rm1e"] },
-  "complacent": { "exclude": ["fg5j86"] },
-  "subtle": { "exclude": ["c96gmr"] },
-  "facetious": { "exclude": ["1yyrsuq"] }
+ "_about": "Sense filters from a manual review. 'require': a passage must match this pattern (the right part of speech and today's meaning). 'exclude': passage ids (see scripts/review/passages.txt) that use an older or different sense.",
+ "novel": {
+  "require": "\\b(quite|so|very|entirely|wholly|perfectly|altogether|something|such a|a|the|this) novel (principle|position|idea|ideas|situation|world|experience|method|methods|feature|features|kind|sort|form|forms|sensation|scheme|plan|theory|doctrine|proposal|mode|effect|feeling|feelings|character|circumstances|spectacle|undertaking|thought|thoughts|object|objects|aspect|view|sight|conditions|thing|things|arrangement|problem|question|device|expedient)\\b|\\b(quite|so|very|entirely|wholly|perfectly|altogether|something) novel\\b"
+ },
+ "objective": {
+  "require": "\\bobjective (reality|truth|truths|fact|facts|existence|world|test|evidence|standard|standards|view|change|validity|knowledge|character|nature|conditions|order|value|values|judgment|judgement|criterion|point of view|account|analysis)\\b|\\b(purely|wholly|strictly|more|less|quite|perfectly|entirely) objective\\b"
+ },
+ "trigger": {
+  "require": "\\b(triggered|triggering|to trigger|(will|would|may|might|could|can|could) trigger|triggers (a|an|the|off))\\b"
+ },
+ "tackle": {
+  "require": "\\b(tackled|tackling (the|a|an|this|that|it|these|those)|(to|who|they|we|I|you|must|will|would|could|should|cannot|can) tackle)\\b"
+ },
+ "hamper": {
+  "require": "\\b(hampered|hampering|(to|would|will|might|may|could|lest we|not|should) hamper)\\b"
+ },
+ "foster": {
+  "require": "\\b(fostered|fostering|fosters|(to|not|do not|will|would|may|might|should|must) foster|foster (the|a|an|these|those|this|that|such|our|their|his|her|its|habits|ideas|prejudices|ignorance|feelings|hopes))\\b",
+  "exclude": []
+ },
+ "manifest": {
+  "require": "\\b(manifested|manifesting|manifests|to manifest|manifest (itself|themselves|himself|herself))\\b"
+ },
+ "deliberate": {
+  "require": "(?<!\\bto )\\bdeliberate\\b(?! (on|upon|whether|about|and act|together))"
+ },
+ "elaborate": {
+  "require": "\\b(elaborated|elaborating|elaborates|to elaborate)\\b|(?<!\\b(an|the|very|so|most|more|less|a) )\\belaborate (on|upon)\\b"
+ },
+ "articulate": {
+  "require": "\\b(to articulate|articulates|articulating)\\b|\\barticulated (by|the|a|his|her|its|their|it|them|in)\\b"
+ },
+ "advocate": {
+  "require": "\\b(advocated|advocating|to advocate|(we|I|they|you|who|he|she|would|will|should|must|cannot|can|do|does|did|not) advocates?)\\b"
+ },
+ "attribute": {
+  "require": "(?<!\\b(an|the|one|its|his|her|their|this|that|every|essential|chief|first) )\\battribut(e|es|ed|ing)\\b[^.;:]{0,70}\\bto\\b"
+ },
+ "exploit": {
+  "require": "\\b(exploited|exploiting|to exploit|(would|will|can|could|may|might|must|should|not|they|we|who) exploit)\\b|(?<!\\b(an?|the|this|that|his|her|their|first|last|great|artistic|such an|whose|its) )\\bexploit (these|the|this|that|those|their|its|his|her|our|it|them)\\b"
+ },
+ "offset": {
+  "require": "\\b(offset by|to offset|(would|will|could|might|may|can|must|should|not) offset|offsetting|offsets (the|a|an|this|that|it|any))\\b"
+ },
+ "convey": {
+  "require": "\\bconvey(s|ed|ing)?\\b[^.;]{0,45}\\b(idea|ideas|impression|impressions|meaning|notion|notions|sense|feeling|feelings|message|thought|thoughts|information|knowledge|truth|quality|image|picture|warning|thanks|regards|sentiment|sentiments|intelligence|expression|emotion|emotions|views|opinion|lesson|moral|character|spirit)\\b|\\b(idea|ideas|impression|meaning|notion|sense|message|thought|thoughts|truth|information|words)\\b[^.;]{0,50}\\bconvey"
+ },
+ "integral": {
+  "require": "\\bintegral (part|parts|portion|element|elements|component|member|feature|piece|whole|unit)\\b|\\bintegral to\\b"
+ },
+ "redundant": {
+  "require": "\\bredundant (capital|population|surplus|stock|labour|labor|hands|workmen|workers|millions|twenty|words|clause|phrase|expression|expressions|money|produce)\\b"
+ },
+ "sanguine": {
+  "require": "\\bsanguine (hopes|hope|expectation|expectations|anticipations|anticipation|temper|disposition|mood|views|view|belief|confidence|spirit|friends|writers|in|about|of|that|as to|man|men|nature)\\b|\\b(too|so|very|less|more|not be|be|was|were|is|am|most|rather|less) sanguine\\b"
+ },
+ "salient": {
+  "require": "\\bsalient (point|points|feature|features|characteristic|characteristics|fact|facts|trait|traits|aspect|aspects|quality|qualities|and|ones|elements|details)\\b|\\b(are|is|were|was|sufficiently|most) salient\\b"
+ },
+ "decline": {
+  "require": "\\b(declined|declining|declines|to decline|(would|will|did|must|may|might|could|should|not|cannot|they|we|I|you|he|she) decline)\\b",
+  "exclude": [
+   "1e4juyg"
+  ]
+ },
+ "sophisticated": {
+  "require": "\\bsophisticated (witnesses|form|forms|new|world|people|society|taste|tastes|audience|machinery|technology|methods|method|reader|readers|man|woman|men|women|young|city|town|manner|air|person|persons|circles)\\b|\\b(so|more|most|highly|very|too|less|rather) sophisticated\\b"
+ },
+ "wanton": {
+  "require": "\\bwanton (abuse|destruction|cruelty|cruelties|violence|attack|attacks|act|acts|waste|outrage|outrages|insult|insults|slaughter|aggression|murder|murders|mischief|barbarity|tyranny|injury|injuries|disregard|sacrifice|bloodshed|ravages|devastation|exercise|use|display|massacre|oppression|persecution)\\b"
+ },
+ "candid": {
+  "require": "\\bcandid (view|account|admission|confession|answer|reply|opinion|statement|truth|criticism|friend|talk|conversation|assessment|acknowledgment|acknowledgement|avowal|letter|remark|remarks)\\b|\\b(to be|quite|very|perfectly|be|was|is|more|so) candid\\b"
+ },
+ "egregious": {
+  "require": "\\begregious (folly|flattery|blunder|blunders|error|errors|mistake|mistakes|fool|fools|nonsense|absurdity|absurdities|vanity|ass|lie|lies|failure|instance|example|abuse|abuses|stupidity|ignorance|impertinence|conceit|blockhead|coxcomb|nonsense)\\b"
+ },
+ "mercurial": {
+  "require": "\\bmercurial (Ladislaw|cast|temper|temperament|nature|disposition|character|mood|moods|or sedate|people|race|genius|youth|man|fellow)\\b|\\b(our|so|more|less|very) mercurial\\b"
+ },
+ "volatile": {
+  "require": "\\bvolatile (opinions|temper|temperament|nature|disposition|character|mood|moods|market|markets|situation|truth|prices|mind|minds|people|race|French|crowd|populace|public|friend|youth|fancy|imagination|affections|heart)\\b|\\b(so|too|very|was|is|am|I|more|less) volatile\\b(?! (salt|salts|oil|oils|alkali|spirit|spirits|substance|substances|parts|matter|liquid))"
+ },
+ "bolster": {
+  "require": "\\b(bolstered|bolstering|to bolster|bolsters (you|up|him|her|it|the|a|their|them)|bolster(ed)? up)\\b"
+ },
+ "mundane": {
+  "none": true
+ },
+ "polemic": {
+  "require": "\\b(a|the|his|her|their|this|fierce|bitter|violent|long) polemic (against|on|upon|with)\\b|\\bpolemics against\\b"
+ },
+ "refrain": {
+  "require": "\\b(refrain(s|ed|ing)? from|to refrain)\\b"
+ },
+ "warrant": {
+  "require": "\\b(not|hardly|fully|scarcely|amply|well|perfectly) warranted\\b|\\bwarranted (by|in)\\b|\\bwarrants? (a|an|the|further|such|this|that|their|his|her|its|our|any)? ?(conclusion|belief|assumption|hope|expectation|expectations|interference|action|measure|measures|intervention|attention|investigation|confidence|suspicion|claim|claims|inference|severity|it)\\b"
+ },
+ "flaw": {
+  "exclude": [
+   "19c8lcg"
+  ]
+ },
+ "spurious": {
+  "exclude": [
+   "ok2pgb"
+  ]
+ },
+ "indifferent": {
+  "exclude": [
+   "1r4aff2"
+  ]
+ },
+ "integrity": {
+  "exclude": [
+   "qwgglh"
+  ]
+ },
+ "perspective": {
+  "exclude": [
+   "1cjo3b6"
+  ]
+ },
+ "thorough": {
+  "exclude": [
+   "1p3rm1e"
+  ]
+ },
+ "complacent": {
+  "exclude": [
+   "fg5j86"
+  ]
+ },
+ "subtle": {
+  "exclude": [
+   "c96gmr"
+  ]
+ },
+ "facetious": {
+  "exclude": [
+   "1yyrsuq"
+  ]
+ }
 }
