@@ -1,0 +1,12 @@
+{
+  "name": "lexis",
+  "version": "1.0.0",
+  "description": "Research-based vocabulary trainer for B2, C1 and C2 English: spaced repetition (FSRS), active recall and detailed statistics.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "license": "MIT"
+}

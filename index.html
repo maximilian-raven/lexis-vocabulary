@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Lexis — Advanced English vocabulary</title>
+    <meta name="description" content="Build your B2, C1 and C2 English vocabulary with spaced repetition and active recall." />
+    <meta name="theme-color" content="#F3F5F7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141A22" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+    <script>
+      try {
+        const t = JSON.parse(localStorage.getItem('lexis.v1') || '{}')?.settings?.theme;
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="shell">
+      <aside class="sidebar">
+        <a class="brand" href="#/">Lexis</a>
+        <nav class="nav" aria-label="Main">
+          <a href="#/" data-nav="today">Today</a>
+          <a href="#/words" data-nav="words">Words</a>
+          <a href="#/stats" data-nav="stats">Statistics</a>
+          <a href="#/method" data-nav="method">Method</a>
+          <a href="#/settings" data-nav="settings">Settings</a>
+        </nav>
+        <p class="sidebar-foot" id="sidebar-streak"></p>
+      </aside>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <div id="tooltip" role="tooltip" hidden></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <noscript>Lexis needs JavaScript to run.</noscript>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
