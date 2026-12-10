@@ -99,13 +99,33 @@ const SPEAKER_LINE = /^([A-Z][A-Z'’ .-]*[A-Z])\.\s*$/;
 const SPEAKER_INLINE = /^([A-Z][A-Z'’ -]*[A-Z])(?:\.|\s+(?=\[))\s+/;
 const titleCase = (s) => s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
+const START_RE = /^[ \t]*(CHAPTER|Chapter|BOOK|Book|PART|Part|ACT|Act|LETTER|Letter|LECTURE|Lecture|CANTO|Canto|STAVE|Stave)\.?[ \t]+(I|1|ONE|One|THE FIRST|FIRST)\b/m;
+const END_RE = /^[ \t]*(THE END|FINIS|APPENDIX|Appendix|NOTES|Notes|INDEX|Index|FOOTNOTES|Footnotes)\.?[ \t]*$/m;
+
+/**
+ * The author's own text only: skip editors' prefaces and introductions before the first
+ * chapter / act / letter / lecture, and notes, appendices and indexes after the end.
+ */
+export function authorText(body, work) {
+  let t = body;
+  const start = work.startAt ? new RegExp(work.startAt, 'm').exec(t) : START_RE.exec(t);
+  if (start && start.index < t.length * 0.4) t = t.slice(start.index);
+  const endRe = work.endAt ? new RegExp(work.endAt, 'm') : END_RE;
+  const tail = t.slice(Math.floor(t.length * 0.6));
+  const end = endRe.exec(work.endAt ? t : tail);
+  if (end) t = t.slice(0, (work.endAt ? 0 : Math.floor(t.length * 0.6)) + end.index);
+  return t;
+}
+
 /** Yield {text, speaker, year} sentences of a work. */
 function* units(raw, work) {
-  const body = stripGutenberg(raw);
+  const body = authorText(stripGutenberg(raw), work);
   let year = null;
   for (const para of paragraphs(body)) {
     let lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
     if (!lines.length) continue;
+    // editors' notes in annotated editions (numbered notes, "Note:", editors' names)
+    if (work.footnotes && (/^\d/.test(lines[0]) || /Note:|Milman|Guizot|Wenck|\bM\. /.test(para))) continue;
     if (work.dated && wordCount(para) < 16) {
       const d = DATE_RE.exec(para);
       if (d) year = d[2];
@@ -130,6 +150,8 @@ function* units(raw, work) {
     // verse: short lines that (almost) all begin with a capital letter
     const capShare = lines.filter((l) => /^["“‘'(]?[A-Z]/.test(l)).length / lines.length;
     const verse = (work.kind === 'poetry' || work.kind === 'drama') && lines.length > 1 && avg < 62 && capShare > 0.75;
+    if (work.kind === 'poetry' && !verse) continue; // prefaces and notes in poetry editions are prose
+    if (work.kind === 'drama' && !speaker) continue; // only lines spoken by a character
     const text = clean(verse ? lines.join('\n') : lines.join(' '));
     if (!text) continue;
     for (const s of sentences(text)) {
@@ -184,6 +206,7 @@ async function main() {
   for (const work of works) {
     for (let k = 0; k < work.ids.length; k++) {
       let id = work.ids[k];
+      const vol = (work.volumes || []).find((v) => new RegExp(v.t, 'i').test(work.found[k] || ''));
       let raw = await fetchText(id);
       if (raw && oldSpelling(raw)) {
         for (const alt of work.alts) {
@@ -223,6 +246,10 @@ async function main() {
             const c = { t: cut.text, a: cut.span, w: work.key, kind: work.kind, author: work.author, score: Math.round(score * 100) / 100, h: hashText(cut.text) };
             if (u.speaker) c.s = u.speaker;
             if (u.year) c.y = u.year;
+            if (vol) {
+              c.vt = vol.title;
+              c.y = vol.year;
+            }
             const list = cands[wid];
             if (!list.some((x) => x.h === c.h)) list.push(c);
             if (list.length > 160) prune(list);
@@ -260,7 +287,7 @@ async function main() {
     if (picks.length) pickNext((c) => group(c.kind) !== group(picks[0].kind));
     if (picks.length === 2) pickNext((c) => !picks.some((p) => p.kind === c.kind));
     if (picks.length) {
-      out[w.id] = picks.map(({ t, a, w: wk, s, y }) => ({ t, a, w: wk, ...(s ? { s } : {}), ...(y ? { y } : {}) }));
+      out[w.id] = picks.map(({ t, a, w: wk, s, y, vt }) => ({ t, a, w: wk, ...(s ? { s } : {}), ...(y ? { y } : {}), ...(vt ? { vt } : {}) }));
       picks.forEach((p) => {
         used.add(p.w);
         usage[p.w] = (usage[p.w] || 0) + 1;
@@ -303,7 +330,9 @@ function prune(list) {
   list.push(...keep);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

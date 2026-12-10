@@ -166,3 +166,15 @@ test('IPA normalisation handles tie bars, length marks and optional r', () => {
   assert.deepEqual(tokenize('d͡ʒ'.replace('͡', '')), ['dʒ']);
   assert.equal(respell(''), '');
 });
+
+import { authorText } from '../scripts/fetch-passages.mjs';
+
+test('editors\' prefaces and back matter are cut from the author\'s text', () => {
+  const body = 'PREFACE\n\nThis Swiftian quality appears in the present novel.\n\nChapter I.\n\nIt is a truth universally acknowledged.\n\n' + 'More text here. '.repeat(40) + '\n\nTHE END\n\nNOTES\n\nAn editor wrote this.';
+  const t = authorText(body, {});
+  assert.ok(!t.includes('Swiftian'));
+  assert.ok(t.includes('universally acknowledged'));
+  assert.ok(!t.includes('editor wrote'));
+  const w = authorText('WALDEN text.\n\nON THE DUTY OF CIVIL DISOBEDIENCE\n\nOther essay.', { endAt: '^\\s*ON THE DUTY OF CIVIL DISOBEDIENCE' });
+  assert.ok(!w.includes('Other essay'));
+});

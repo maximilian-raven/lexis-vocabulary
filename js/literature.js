@@ -33,7 +33,7 @@ export function literatureHTML(w) {
       return `<figure class="quote k-${esc(wk.kind || '')}">
         <span class="q-kind">${KIND[wk.kind] || ''}</span>
         <blockquote class="${p.t.includes('\n') ? 'verse' : ''}">${quoteHTML(p)}</blockquote>
-        <figcaption><span class="q-author">${esc(wk.author)}</span>, <cite>${esc(wk.title)}</cite> (${esc(p.y || wk.year)})${p.s ? `, spoken by ${esc(p.s)}` : ''}</figcaption>
+        <figcaption><span class="q-author">${esc(wk.author)}</span>, <cite>${esc(p.vt || wk.title)}</cite> (${esc(p.y || wk.year)})${p.s ? `, spoken by ${esc(p.s)}` : ''}</figcaption>
         <p class="q-note">${esc(wk.note)}</p>
         <div class="q-actions">
           <button class="btn quiet small" type="button" data-speak="${esc(plain)}">Listen</button>
