@@ -1,23 +1,25 @@
-name: Test and deploy
+name: Test, build content and deploy
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+    inputs:
+      force_pronunciation:
+        description: Re-fetch all pronunciations and recordings
+        type: boolean
+        default: false
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,15 +27,65 @@ jobs:
           node-version: 22
       - run: npm test
 
-  deploy:
+  # Fetches IPA and native-speaker recordings (Wiktionary / Wikimedia Commons) and
+  # verbatim passages from public-domain classics (Project Gutenberg), then commits them.
+  content:
     if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg
+        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Cache Gutenberg texts
+        uses: actions/cache@v4
+        with:
+          path: .cache/gutenberg
+          key: gutenberg-${{ hashFiles('scripts/works.js') }}
+          restore-keys: gutenberg-
+      - name: Pronunciation (IPA and recordings)
+        run: node scripts/fetch-pronunciation.mjs
+        env:
+          FORCE: ${{ inputs.force_pronunciation && '1' || '0' }}
+      - name: Passages from classic literature
+        run: node scripts/fetch-passages.mjs
+      - name: Commit generated content
+        id: commit
+        run: |
+          git config user.name "lexis-content-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/pronunciation.json data/passages.json audio scripts/review
+          if git diff --cached --quiet; then
+            echo "No content changes."
+          else
+            git commit -q -m "Update pronunciations and literary passages"
+            git pull -q --rebase origin main
+            git push -q origin HEAD:main
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: content
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.content.outputs.sha }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
