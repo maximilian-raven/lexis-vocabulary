@@ -8,9 +8,12 @@ const US_STATES =
 export function normAccent(label) {
   const l = String(label || '').toLowerCase().trim();
   if (!l) return null;
-  if (/\b(us|u\.s\.|usa|ga|genam|general american|american)\b/.test(l) || new RegExp(`\\b(${US_STATES})\\b`).test(l)) return 'us';
-  if (/\b(uk|rp|received pronunciation|british|britain|england|london|ssb|southern england|northern england|standard southern british)\b/.test(l)) return 'uk';
-  return 'other';
+  if (/\b(us|u\.s\.|usa|ga|genam|general american|american|north american)\b/.test(l) || new RegExp(`\\b(${US_STATES})\\b`).test(l)) return 'us';
+  // North American dialect features (æ-raising, cot–caught merger, flapping …) mark a US transcription
+  if (/raising|merger|flapping|tapping|rhotic/.test(l) && !/non-rhotic/.test(l)) return 'us';
+  if (/\b(uk|rp|received pronunciation|british|britain|england|london|ssb|southern england|northern england|standard southern british|non-rhotic)\b/.test(l)) return 'uk';
+  if (/\b(australia|australian|canada|canadian|ireland|irish|scotland|scottish|new zealand|nz|south africa|india|indian|wales|welsh|singapore)\b/.test(l)) return 'other';
+  return null; // unknown label: treated as general
 }
 
 /** Split a template body "IPA|en|/x/|a=UK" into positional and named params (no nesting). */
@@ -123,10 +126,13 @@ export function pronunciationLines(section) {
   return out;
 }
 
-/** Accents named by {{a|en|UK|US}}, {{accent|UK}} or {{lb|en|UK}} on a line. */
+/** Accents named on a line by {{a|en|UK|US}}, {{lb|en|UK}} or a neighbouring template's a=GA. */
 function accentsOfLine(line) {
   const out = [];
   for (const t of templatesIn(line)) {
+    if (t.name !== 'IPA' && t.name !== 'audio' && t.named.a) {
+      for (const a of parseAccents(t.named.a)) if (!out.includes(a)) out.push(a);
+    }
     if (['a', 'accent', 'lb', 'lbl', 'label'].includes(t.name)) {
       for (const l of t.pos.filter((x) => x !== 'en')) {
         const a = normAccent(l);

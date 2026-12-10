@@ -14,22 +14,29 @@ const run = promisify(execFile);
 const UA = 'LexisVocabularyBot/1.0 (https://github.com/maximilian-raven/lexis-vocabulary; educational, non-commercial)';
 const OUT = 'data/pronunciation.json';
 let FORCE = process.env.FORCE === '1';
-const PARSER_VERSION = 2; // bump to re-fetch everything after parser changes
+const PARSER_VERSION = 3; // bump to re-fetch everything after parser changes
 const OVERRIDES = existsSync('scripts/pronunciation-overrides.json') ? JSON.parse(await readFile('scripts/pronunciation-overrides.json', 'utf8')) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function getJSON(url, tries = 4) {
+/** GET JSON politely: backs off on 429/5xx (honouring Retry-After); returns null if it keeps failing. */
+async function getJSON(url, tries = 8) {
   for (let i = 0; i < tries; i++) {
     try {
       const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
-      if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
+      if (res.status === 429 || res.status >= 500) {
+        const wait = Number(res.headers.get('retry-after')) * 1000 || Math.min(60000, 2000 * 2 ** i);
+        console.warn(`  HTTP ${res.status}, waiting ${Math.round(wait / 1000)} s`);
+        await sleep(wait);
+        continue;
+      }
       if (!res.ok) return null;
       return await res.json();
     } catch (err) {
-      if (i === tries - 1) throw err;
-      await sleep(1500 * (i + 1));
+      await sleep(Math.min(60000, 2000 * 2 ** i));
     }
   }
+  console.warn(`  giving up on ${url.slice(0, 120)}`);
+  return null;
 }
 
 async function getBuffer(url) {
@@ -116,6 +123,7 @@ async function main() {
     const page = o.lookup || w.word;
     const url = `https://en.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(page)}`;
     const data = await getJSON(url);
+    if (!data) continue; // keep any earlier entry for this word
     const text = data?.parse?.wikitext || '';
     const p = extractPronunciation(text, page, w.pos);
     if (o.ipa) {
@@ -128,7 +136,7 @@ async function main() {
       const lines = text.split('\n').filter((l) => /IPA\||audio\||^=+.*=+$/.test(l)).slice(0, 30);
       console.log(`--- ${w.id}\n${lines.join('\n')}\n=> ${JSON.stringify(p.ipa)} ${JSON.stringify(p.audio)}`);
     }
-    await sleep(150);
+    await sleep(400);
   }
 
   // 2. Commons metadata for every candidate file
@@ -138,6 +146,7 @@ async function main() {
   // 3. Download, convert and check each accent's best recording
   for (const w of todo) {
     const p = parsed[w.id];
+    if (!p) continue;
     const entry = { ipa: p.ipa, audio: {}, source: `https://en.wiktionary.org/wiki/${encodeURIComponent(w.word)}` };
     for (const accent of ['uk', 'us', 'other']) {
       // other native accents (e.g. Australian, Canadian) only when neither UK nor US exists

@@ -54,6 +54,9 @@ test('accent labels map to UK, US or other', () => {
   assert.equal(normAccent('General American English'), 'us');
   assert.equal(normAccent('California'), 'us');
   assert.equal(normAccent('Australia'), 'other');
+  assert.equal(normAccent('non-æ-raising'), 'us');
+  assert.equal(normAccent('cot–caught merger'), 'us');
+  assert.equal(normAccent('something unknown'), null);
   assert.equal(normAccent(''), null);
 });
 
@@ -79,12 +82,14 @@ test('newer accent syntax {{a|en|UK}} and a=UK,US lists are understood', () => {
 * {{a|en|UK}} {{IPA|en|/ˈzaɪt.ɡaɪst/}}
 * {{IPA|en|/ˈsæŋ.ɡwɪn/|a=UK,US}}
 * {{IPA|en|/ˈplain/}}
+* {{enPR|plān|a=GA}}, {{IPA|en|/ˈpleɪn/}}
 * {{audio|en|en-us-word-adj.ogg|a=US}}
 `;
   const r = extractPronunciation(page, 'word', 'adjective');
   assert.equal(r.ipa.uk, '/ˈzaɪt.ɡaɪst/');
   assert.equal(r.ipa.us, '/ˈsæŋ.ɡwɪn/');
   assert.equal(r.ipa.gen, '/ˈplain/');
+  assert.notEqual(r.ipa.us, '/ˈpleɪn/', 'first US transcription wins');
   assert.equal(r.audio.us[0].pos, 'adjective');
   assert.equal(extractPronunciation(page, 'word', 'verb').audio.us.length, 0, 'an adjective recording is not used for a verb');
 });
