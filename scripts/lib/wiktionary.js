@@ -72,7 +72,14 @@ export function englishSection(wikitext) {
 }
 
 const POS_WORDS = { verb: 'verb', noun: 'noun', adjective: 'adjective', adverb: 'adverb' };
-const POS_RE = /\b(noun|verb|adjective|adverb)s?\b/i;
+const POS_RE = /\b(noun|verb|adjective|adverb|adj|adv)s?\b/i;
+const POS_FULL = { adj: 'adjective', adv: 'adverb' };
+const posName = (m) => POS_FULL[m.toLowerCase()] || m.toLowerCase();
+
+/** Accents in a parameter such as "UK,US" or "RP, GA". */
+export function parseAccents(value) {
+  return [...new Set(String(value || '').split(/[,;]/).map(normAccent).filter(Boolean))];
+}
 
 /**
  * Collect pronunciation lines, each with the parts of speech it applies to.
@@ -110,23 +117,24 @@ export function pronunciationLines(section) {
       }
       const plainQual = (line.match(/\(([^)]*)\)/g) || []).join(' ');
       const qm = POS_RE.exec(qual.join(' ') + ' ' + plainQual);
-      out.push({ line, pos: qm ? new Set([qm[1].toLowerCase()]) : b.pos.size ? new Set(b.pos) : null });
+      out.push({ line, pos: qm ? new Set([posName(qm[1])]) : b.pos.size ? new Set(b.pos) : null });
     }
   }
   return out;
 }
 
-function accentOfLine(line) {
+/** Accents named by {{a|en|UK|US}}, {{accent|UK}} or {{lb|en|UK}} on a line. */
+function accentsOfLine(line) {
+  const out = [];
   for (const t of templatesIn(line)) {
     if (['a', 'accent', 'lb', 'lbl', 'label'].includes(t.name)) {
-      const labels = t.name.startsWith('l') ? t.pos.slice(1) : t.pos;
-      for (const l of labels) {
+      for (const l of t.pos.filter((x) => x !== 'en')) {
         const a = normAccent(l);
-        if (a) return a;
+        if (a && !out.includes(a)) out.push(a);
       }
     }
   }
-  return null;
+  return out;
 }
 
 const appliesTo = (entry, pos) => !entry.pos || entry.pos.has(pos);
@@ -145,15 +153,15 @@ export function extractPronunciation(wikitext, word, pos) {
 
   for (const e of entries) {
     if (!appliesTo(e, pos)) continue;
-    const lineAccent = accentOfLine(e.line);
+    const lineAccents = accentsOfLine(e.line);
     for (const t of templatesIn(e.line)) {
       if (t.name === 'IPA' && t.pos[0] === 'en') {
         const trans = t.pos.slice(1).filter((x) => /^[/[]/.test(x));
-        const accent = normAccent(t.named.a || t.named.a1) || lineAccent;
+        const named = parseAccents(t.named.a || t.named.a1);
+        const keys = named.length ? named : lineAccents.length ? lineAccents : ['gen'];
         const phonemic = trans.find((x) => x.startsWith('/')) || trans[0];
         if (!phonemic) continue;
-        const key = accent || 'other';
-        if (!ipa[key]) ipa[key] = phonemic;
+        for (const key of keys) if (!ipa[key]) ipa[key] = phonemic;
       }
       if (t.name === 'audio' || t.name === 'audio-IPA') {
         let file;
@@ -164,17 +172,18 @@ export function extractPronunciation(wikitext, word, pos) {
         const lower = file.toLowerCase().replace(/_/g, ' ');
         if (!wordRe.test(lower)) continue;
         // a file explicitly about another part of speech is not ours
-        const fpos = POS_RE.exec(lower + ' ' + (label || ''));
-        if (fpos && fpos[1].toLowerCase() !== pos) continue;
+        const fpos = POS_RE.exec(lower.replace(/[-_()]/g, ' ') + ' ' + (label || ''));
+        if (fpos && posName(fpos[1]) !== pos) continue;
         if (posSpecific && !fpos && !e.pos) continue;
         const accent =
-          normAccent(t.named.a) ||
+          parseAccents(t.named.a)[0] ||
           normAccent(label) ||
-          lineAccent ||
+          lineAccents[0] ||
           (/^en-(us|ca)-/i.test(file) ? (/^en-us/i.test(file) ? 'us' : 'other') : /^en-(uk|gb)-/i.test(file) ? 'uk' : /^en-au-/i.test(file) ? 'other' : 'other');
         audio[accent].push({ file, label: label || '' });
       }
     }
   }
+  for (const k of Object.keys(audio)) audio[k] = audio[k].map((a) => ({ ...a, pos: (POS_RE.exec(a.file.toLowerCase().replace(/[-_()]/g, ' ') + ' ' + a.label) || [])[1] ? posName(POS_RE.exec(a.file.toLowerCase().replace(/[-_()]/g, ' ') + ' ' + a.label)[1]) : null }));
   return { ipa, audio, posSpecific };
 }

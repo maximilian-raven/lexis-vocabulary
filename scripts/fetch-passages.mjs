@@ -78,11 +78,17 @@ function resolveWorks(rows) {
       .filter((r) => a.test(r.Authors) && t.test(r.Title.replace(/\s+/g, ' ')))
       .sort((x, y) => Number(x['Text#']) - Number(y['Text#']));
     if (!hits.length) {
-      console.log(`  not found: ${w.author}, ${w.title}`);
+      const byAuthor = rows.filter((r) => a.test(r.Authors)).slice(0, 8).map((r) => `#${r['Text#']} ${r.Title.replace(/\s+/g, ' ').slice(0, 70)}`);
+      console.log(`  not found: ${w.author}, ${w.title} — author has: ${byAuthor.join(' | ') || 'nothing'}`);
       continue;
     }
     const vols = hits.slice(0, w.multi || 1);
-    resolved.push({ ...w, ids: vols.map((h) => Number(h['Text#'])), found: vols.map((h) => h.Title.replace(/\s+/g, ' ').slice(0, 80)) });
+    resolved.push({
+      ...w,
+      ids: vols.map((h) => Number(h['Text#'])),
+      alts: w.multi ? [] : hits.slice(1, 6).map((h) => Number(h['Text#'])),
+      found: vols.map((h) => h.Title.replace(/\s+/g, ' ').slice(0, 80)),
+    });
   }
   return resolved;
 }
@@ -121,10 +127,15 @@ function* units(raw, work) {
       if (!lines.length) continue;
     }
     const avg = lines.reduce((a, l) => a + l.length, 0) / lines.length;
-    const verse = (work.kind === 'poetry' || work.kind === 'drama') && lines.length > 1 && avg < 62;
+    // verse: short lines that (almost) all begin with a capital letter
+    const capShare = lines.filter((l) => /^["“‘'(]?[A-Z]/.test(l)).length / lines.length;
+    const verse = (work.kind === 'poetry' || work.kind === 'drama') && lines.length > 1 && avg < 62 && capShare > 0.75;
     const text = clean(verse ? lines.join('\n') : lines.join(' '));
     if (!text) continue;
-    for (const s of sentences(text)) yield { text: s.replace(/[ \t]*\n[ \t]*/g, verse ? '\n' : ' '), speaker, year };
+    for (const s of sentences(text)) {
+      const t = s.replace(/[ \t]*\n[ \t]*/g, verse ? '\n' : ' ').replace(/^\d{1,3}\s+(?=[A-Z])/, '');
+      yield { text: t, speaker, year };
+    }
   }
 }
 
@@ -152,20 +163,44 @@ async function main() {
     }
   }
 
+  const requireRe = {};
+  for (const [id, o] of Object.entries(overrides)) if (o.require) requireRe[id] = new RegExp(o.require, 'i');
   const cands = Object.fromEntries(WORDS.map((w) => [w.id, []]));
   const perWork = {};
+  const fetchText = async (id) => {
+    const file = `${CACHE}/${id}.txt`;
+    if (!existsSync(file)) {
+      const ok = await download(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`, file);
+      await sleep(1200);
+      if (!ok) return null;
+    }
+    return readFile(file, 'utf8');
+  };
+  // Early-modern spelling (haue, vs, vpon) is authentic but hard for learners: prefer a modernised edition.
+  const oldSpelling = (t) => {
+    const n = (t.match(/\b(haue|vs|vpon|loue|selfe|onely|beene|owne|giue|euer|neuer|ouer)\b/g) || []).length;
+    return n / Math.max(1, t.length / 1000) > 0.6;
+  };
   for (const work of works) {
-    for (const id of work.ids) {
-      const file = `${CACHE}/${id}.txt`;
-      if (!existsSync(file)) {
-        const ok = await download(`https://www.gutenberg.org/cache/epub/${id}/pg${id}.txt`, file);
-        await sleep(1200);
-        if (!ok) {
-          console.log(`  download failed: #${id}`);
-          continue;
+    for (let k = 0; k < work.ids.length; k++) {
+      let id = work.ids[k];
+      let raw = await fetchText(id);
+      if (raw && oldSpelling(raw)) {
+        for (const alt of work.alts) {
+          const t = await fetchText(alt);
+          if (t && !oldSpelling(t) && t.length > raw.length * 0.5) {
+            console.log(`  ${work.key}: #${id} uses early-modern spelling, using #${alt} instead`);
+            id = alt;
+            raw = t;
+            break;
+          }
         }
+        work.ids[k] = id;
       }
-      const raw = await readFile(file, 'utf8');
+      if (!raw) {
+        console.log(`  download failed: #${id}`);
+        continue;
+      }
       for (const u of units(raw, work)) {
         const tokens = new Set(u.text.toLowerCase().match(/[a-z]+(?:['’][a-z]+)?/g) || []);
         for (const tok of tokens) {
@@ -174,8 +209,12 @@ async function main() {
           for (const wid of ids) {
             const key = `${wid}|${work.key}`;
             if ((perWork[key] = (perWork[key] || 0) + 1) > 400) continue; // enough from one book
+            if (requireRe[wid] && !requireRe[wid].test(u.text)) continue;
+            if (work.footnotes && /\d|\(|Note:/.test(u.text)) continue;
             const span = findForm(u.text, formsById[wid]);
             if (!span) continue;
+            // a capitalised match in mid-sentence is a name (Mr Hamper, Foster), not our word
+            if (span[0] > 0 && /[A-Z]/.test(u.text[span[0]]) && !/[.!?“"‘'(—…:]\s*$/.test(u.text.slice(0, span[0]))) continue;
             const cut = trimAround(u.text, span);
             if (!cut) continue;
             const lemma = lemmaById[wid];
@@ -193,8 +232,9 @@ async function main() {
     }
   }
 
-  // selection
+  // selection — works already used often are gently penalised so the passages stay varied
   const used = new Set();
+  const usage = {};
   const out = {};
   const review = [];
   const group = (k) => (k === 'essay' || k === 'speech' ? 'prose' : 'lit');
@@ -206,21 +246,25 @@ async function main() {
     if (o.exclude) list = list.filter((c) => !o.exclude.includes(c.h));
     if (o.excludeWorks) list = list.filter((c) => !o.excludeWorks.includes(c.w));
     if (o.none) list = [];
-    list.sort((a, b) => b.score - a.score);
+    for (const c of list) c.eff = c.score - 0.08 * (usage[c.w] || 0);
+    list.sort((a, b) => b.eff - a.eff);
     const picks = [];
     if (list[0]) picks.push(list[0]);
     const pickNext = (pref) => {
       const avail = list.filter((c) => !picks.includes(c) && !picks.some((p) => p.author === c.author));
       const best = avail.find(pref);
       const fallback = avail[0];
-      const choice = best && (!fallback || best.score >= fallback.score - 4) ? best : fallback;
+      const choice = best && (!fallback || best.eff >= fallback.eff - 4) ? best : fallback;
       if (choice) picks.push(choice);
     };
     if (picks.length) pickNext((c) => group(c.kind) !== group(picks[0].kind));
     if (picks.length === 2) pickNext((c) => !picks.some((p) => p.kind === c.kind));
     if (picks.length) {
       out[w.id] = picks.map(({ t, a, w: wk, s, y }) => ({ t, a, w: wk, ...(s ? { s } : {}), ...(y ? { y } : {}) }));
-      picks.forEach((p) => used.add(p.w));
+      picks.forEach((p) => {
+        used.add(p.w);
+        usage[p.w] = (usage[p.w] || 0) + 1;
+      });
     }
     review.push(`== ${w.word} (${w.pos}, ${w.level}) — ${w.definition}`);
     for (const c of list.slice(0, 8)) review.push(`${picks.includes(c) ? '*' : ' '} [${c.h}] ${c.score.toFixed(1)} ${c.w}${c.s ? ` (${c.s})` : ''}: ${c.t.replace(/\n/g, ' / ')}`);

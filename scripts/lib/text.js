@@ -147,6 +147,9 @@ export function scorePassage(text, { weight = 1, exact = false } = {}) {
   if (/gutenberg|chapter [ivxlc\d]+|footnote|http|www\.|\[|\]|\*/i.test(text)) return -Infinity;
   if ((text.match(/\d/g) || []).length > 6) return -Infinity;
   if ((text.match(/\b[A-Z]{3,}\b/g) || []).length > 2) return -Infinity;
+  // English prose has plenty of function words; Latin or French quotations do not
+  const fn = (text.match(/\b(the|of|and|to|a|an|in|is|was|that|it|he|she|they|we|i|you|his|her|for|with|as|on|be|at|by|not|but|had|have|this|which|or|from|my|me|him|so|all|were|are|no|their|would|there)\b/gi) || []).length;
+  if (n >= 9 && fn / n < 0.18) return -Infinity;
   let s = 10 - Math.abs(n - 22) / 4;
   s += weight * 2.2;
   if (exact) s += 0.8;

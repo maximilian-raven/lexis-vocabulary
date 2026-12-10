@@ -73,6 +73,22 @@ test('IPA and recordings are taken per accent from the English section', () => {
   assert.deepEqual(r.audio.us.map((a) => a.file), ['En-us-acknowledge.ogg'], 'inflected form must be ignored');
 });
 
+test('newer accent syntax {{a|en|UK}} and a=UK,US lists are understood', () => {
+  const page = `==English==
+===Pronunciation===
+* {{a|en|UK}} {{IPA|en|/ˈzaɪt.ɡaɪst/}}
+* {{IPA|en|/ˈsæŋ.ɡwɪn/|a=UK,US}}
+* {{IPA|en|/ˈplain/}}
+* {{audio|en|en-us-word-adj.ogg|a=US}}
+`;
+  const r = extractPronunciation(page, 'word', 'adjective');
+  assert.equal(r.ipa.uk, '/ˈzaɪt.ɡaɪst/');
+  assert.equal(r.ipa.us, '/ˈsæŋ.ɡwɪn/');
+  assert.equal(r.ipa.gen, '/ˈplain/');
+  assert.equal(r.audio.us[0].pos, 'adjective');
+  assert.equal(extractPronunciation(page, 'word', 'verb').audio.us.length, 0, 'an adjective recording is not used for a verb');
+});
+
 test('heteronyms use the pronunciation of the right part of speech', () => {
   const v = extractPronunciation(HETERONYM, 'attribute', 'verb');
   assert.equal(v.ipa.uk, '/əˈtɹɪb.juːt/');
@@ -123,4 +139,25 @@ test('scoring prefers readable sentences and rejects junk', () => {
   assert.ok(scorePassage('She acknowledged that the plan had failed and that a new one was needed.') > 0);
   assert.equal(scorePassage('Short one.'), -Infinity);
   assert.equal(scorePassage('This eBook is for the use of anyone anywhere, see Project Gutenberg for details of the licence.'), -Infinity);
+});
+
+/* ---------------- respelling ---------------- */
+import { respell, normalizeIPA, tokenize } from '../js/phonetics.js';
+
+test('IPA is respelled with the stressed syllable in capitals', () => {
+  assert.equal(respell('/əkˈnɒl.ɪd͡ʒ/'), 'ək-NOL-ij');
+  assert.equal(respell('/ˌʌn.ɪˈkwɪv.ə.kəl/'), 'un-i-KWIV-ə-kəl');
+  assert.equal(respell('/ˈsæŋ.ɡwɪn/'), 'SANG-gwin');
+  assert.equal(respell('/juːˈbɪk.wɪ.təs/'), 'yoo-BIK-wi-təs');
+  assert.equal(respell('/ɪˈfɛm(ə)ɹəl/'), 'i-FEM-ə-rəl');
+  assert.equal(respell('/kəˈɹɒb.ə.ɹeɪt/'), 'kə-ROB-ə-rayt');
+  assert.equal(respell('/ˈaɪ.kən/'), 'EYE-kən');
+  assert.equal(respell('/ˈvɪvɪd/'), 'VIV-id', 'a stressed short vowel keeps the following consonant');
+});
+
+test('IPA normalisation handles tie bars, length marks and optional r', () => {
+  assert.equal(normalizeIPA('/ˈfɑː(ɹ)/', { rhotic: false }), 'ˈfɑː');
+  assert.equal(normalizeIPA('/ˈfɑː(ɹ)/'), 'ˈfɑːɹ');
+  assert.deepEqual(tokenize('d͡ʒ'.replace('͡', '')), ['dʒ']);
+  assert.equal(respell(''), '');
 });

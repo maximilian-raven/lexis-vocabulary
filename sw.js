@@ -1,5 +1,5 @@
 // Offline support: network first (always fresh when online), cache as fallback.
-const CACHE = 'lexis-v2';
+const CACHE = 'lexis-v3';
 const CORE = [
   './',
   'index.html',
@@ -11,6 +11,9 @@ const CORE = [
   'js/stats.js',
   'js/store.js',
   'js/charts.js',
+  'js/phonetics.js',
+  'js/pronounce.js',
+  'js/literature.js',
   'data/index.js',
   'data/b2.js',
   'data/c1.js',
@@ -22,7 +25,12 @@ const CORE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(CORE).then(() => Promise.allSettled(['data/pronunciation.json', 'data/passages.json'].map((u) => c.add(u)))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (e) => {

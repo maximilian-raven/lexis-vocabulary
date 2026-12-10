@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   levelOrder: 'mixed', // mixed | ascending
   exerciseMix: 'adaptive', // adaptive | flashcards | typing
   autoSpeak: false,
+  accent: 'uk', // uk | us — which native recording and IPA come first
   voice: '',
   theme: 'system', // system | light | dark
   askForSentence: true,

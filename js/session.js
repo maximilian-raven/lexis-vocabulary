@@ -134,8 +134,10 @@ export function chooseMode(card, mix = 'adaptive', rng = Math.random, word = nul
   const x = rng();
   if (card.state === 'relearning') return x < 0.5 ? 'choice' : 'recall';
   if (s < 3) return x < 0.5 ? 'choice' : 'recall';
-  if (s < 10) return x < 0.5 ? 'recall' : 'cloze';
-  return x < 0.75 ? 'cloze' : 'recall';
+  // dictation from a native recording trains the link between sound and spelling
+  if (word?.hasAudio && x >= 0.8) return 'listen';
+  if (s < 10) return x < 0.4 ? 'recall' : 'cloze';
+  return x < 0.6 ? 'cloze' : 'recall';
 }
 
 function shuffle(arr, rng = Math.random) {

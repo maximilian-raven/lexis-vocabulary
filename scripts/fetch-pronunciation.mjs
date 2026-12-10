@@ -13,7 +13,9 @@ import { extractPronunciation } from './lib/wiktionary.js';
 const run = promisify(execFile);
 const UA = 'LexisVocabularyBot/1.0 (https://github.com/maximilian-raven/lexis-vocabulary; educational, non-commercial)';
 const OUT = 'data/pronunciation.json';
-const FORCE = process.env.FORCE === '1';
+let FORCE = process.env.FORCE === '1';
+const PARSER_VERSION = 2; // bump to re-fetch everything after parser changes
+const OVERRIDES = existsSync('scripts/pronunciation-overrides.json') ? JSON.parse(await readFile('scripts/pronunciation-overrides.json', 'utf8')) : {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function getJSON(url, tries = 4) {
@@ -95,6 +97,7 @@ async function convert(input, output) {
 
 async function main() {
   const existing = existsSync(OUT) ? JSON.parse(await readFile(OUT, 'utf8')) : {};
+  if (existing._meta?.parserVersion !== PARSER_VERSION) FORCE = true;
   const result = FORCE ? {} : { ...existing };
   delete result._meta;
   const todo = WORDS.filter((w) => FORCE || !result[w.id]);
@@ -107,12 +110,24 @@ async function main() {
 
   // 1. Wiktionary wikitext → IPA + candidate recordings
   const parsed = {};
+  const debug = (process.env.DEBUG_WORDS || 'attribute,advocate,zeitgeist,yield,sanguine').split(',');
   for (const w of todo) {
-    const url = `https://en.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(w.word)}`;
+    const o = OVERRIDES[w.id] || {};
+    const page = o.lookup || w.word;
+    const url = `https://en.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&prop=wikitext&redirects=1&page=${encodeURIComponent(page)}`;
     const data = await getJSON(url);
     const text = data?.parse?.wikitext || '';
-    parsed[w.id] = extractPronunciation(text, w.word, w.pos);
-    if (process.env.DEBUG_WORD === w.id) console.log(text.slice(0, 4000));
+    const p = extractPronunciation(text, page, w.pos);
+    if (o.ipa) {
+      p.ipa = { ...o.ipa };
+      p.ipaSource = 'lexis';
+    }
+    if (o.audioPos) for (const a of Object.keys(p.audio)) p.audio[a] = p.audio[a].filter((f) => f.pos === o.audioPos);
+    parsed[w.id] = p;
+    if (debug.includes(w.id)) {
+      const lines = text.split('\n').filter((l) => /IPA\||audio\||^=+.*=+$/.test(l)).slice(0, 30);
+      console.log(`--- ${w.id}\n${lines.join('\n')}\n=> ${JSON.stringify(p.ipa)} ${JSON.stringify(p.audio)}`);
+    }
     await sleep(150);
   }
 
@@ -151,6 +166,7 @@ async function main() {
       }
     }
     if (p.posSpecific) entry.posSpecific = true;
+    if (p.ipaSource) entry.ipaSource = p.ipaSource;
     result[w.id] = entry;
   }
 
@@ -159,6 +175,7 @@ async function main() {
     words: ids.length,
     ipaUK: ids.filter((id) => result[id]?.ipa?.uk).length,
     ipaUS: ids.filter((id) => result[id]?.ipa?.us).length,
+    ipaGeneralOnly: ids.filter((id) => !result[id]?.ipa?.uk && !result[id]?.ipa?.us && result[id]?.ipa?.gen).length,
     ipaAny: ids.filter((id) => Object.keys(result[id]?.ipa || {}).length).length,
     audioUK: ids.filter((id) => result[id]?.audio?.uk).length,
     audioUS: ids.filter((id) => result[id]?.audio?.us).length,
@@ -167,7 +184,7 @@ async function main() {
   console.log('Coverage', stats);
   console.log('No IPA:', ids.filter((id) => !Object.keys(result[id]?.ipa || {}).length).join(', ') || 'none');
   console.log('No recording:', ids.filter((id) => !Object.keys(result[id]?.audio || {}).length).join(', ') || 'none');
-  const ordered = { _meta: { generated: new Date().toISOString().slice(0, 10), coverage: stats, sources: ['Wiktionary (CC BY-SA 4.0)', 'Wikimedia Commons recordings (licences per file)'] } };
+  const ordered = { _meta: { generated: new Date().toISOString().slice(0, 10), parserVersion: PARSER_VERSION, coverage: stats, sources: ['Wiktionary (CC BY-SA 4.0)', 'Wikimedia Commons recordings (licences per file)'] } };
   for (const id of ids) if (result[id]) ordered[id] = result[id];
   await writeFile(OUT, JSON.stringify(ordered, null, 0).replace(/},"/g, '},\n"'));
 }

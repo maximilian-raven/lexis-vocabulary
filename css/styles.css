@@ -36,6 +36,7 @@
 
   --serif: 'Spectral', 'Iowan Old Style', Georgia, serif;
   --sans: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ipa: 'Noto Sans', -apple-system, 'Segoe UI', 'Lucida Sans Unicode', 'Arial Unicode MS', sans-serif;
   --radius-s: 6px;
   --radius-m: 10px;
   --shadow: 0 1px 0 rgba(24, 34, 47, 0.04), 0 8px 24px -12px rgba(24, 34, 47, 0.18);
@@ -381,6 +382,71 @@ label { font-weight: 600; font-size: 15px; }
 .history th, .history td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--rule); }
 .history th { color: var(--ink-3); font-weight: 500; font-size: 14px; }
 .sentences li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+
+
+/* ---------- Pronunciation ---------- */
+.ipa { font-family: var(--ipa); font-size: 0.98em; letter-spacing: 0.01em; color: var(--ink); }
+.pron-line { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; color: var(--ink-2); }
+.pron-line .ipa { font-size: 17px; }
+.say-it { font: 600 15px/1.3 var(--sans); color: var(--ink-2); letter-spacing: 0.02em; }
+.pron { margin: 4px 0 6px; }
+.pron-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; flex-wrap: wrap; }
+.pron-row .ipa { font-size: 18px; }
+.pron-play {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 10px;
+  border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--sheet); color: var(--ink);
+  font: 600 14px/1 var(--sans); cursor: pointer; min-width: 116px;
+}
+.pron-play svg { width: 18px; height: 18px; color: var(--accent); }
+.pron-play:hover { border-color: var(--accent); }
+.pron-respell { margin: 10px 0 4px; font-size: 16px; }
+.pron-respell b { font-size: 18px; letter-spacing: 0.03em; }
+.pron-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 0 -8px; }
+.pron-tools svg { width: 16px; height: 16px; vertical-align: -3px; }
+.pron-tools .recording { color: var(--bad); }
+.rec-result { display: inline-flex; gap: 4px; align-items: center; color: var(--ink-2); font-size: 14px; }
+.credit { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.45; }
+.credit a { color: var(--ink-3); }
+.btn.small { min-height: 36px; padding: 6px 10px; font-size: 14px; }
+.listen-row { display: flex; align-items: center; gap: 14px; margin: 18px 0 4px; }
+.listen-big {
+  display: inline-flex; align-items: center; gap: 12px; padding: 14px 26px 14px 20px; border-radius: 999px;
+  border: 0; background: var(--accent); color: var(--accent-ink); font: 600 18px/1 var(--sans); cursor: pointer;
+}
+.listen-big svg { width: 28px; height: 28px; }
+.ipa-table td.ipa { font-size: 19px; width: 6.5em; }
+
+/* ---------- Study and word layouts with the literature column ---------- */
+.page.study { max-width: 780px; }
+.lit-aside { display: none; }
+.lit-inline { margin-top: 26px; padding-top: 6px; border-top: 1px solid var(--rule); }
+.word-page .lit-aside { display: block; margin-top: 40px; }
+@media (min-width: 1100px) {
+  .page.study { max-width: 1200px; }
+  .study-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 28px; align-items: start; }
+  .study-grid .lit-aside { display: block; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; padding: 4px 4px 16px; }
+  .lit-inline { display: none; }
+  .word-page.page.wide { max-width: 1200px; }
+  .word-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 48px; align-items: start; }
+  .word-page .lit-aside { margin-top: 0; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; padding: 4px 4px 16px; }
+}
+.lit-wait { color: var(--ink-3); font-size: 15px; margin: 8px 0 0; font-style: italic; font-family: var(--serif); }
+.lit-title { margin: 0 0 14px; font-size: 21px; }
+.quote { margin: 0 0 18px; padding: 16px 18px 14px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-m); }
+.q-kind { font: 600 12.5px/1 var(--sans); color: var(--ink-3); }
+.quote blockquote { margin: 10px 0 12px; font: 400 18px/1.55 var(--serif); color: var(--ink); }
+.quote blockquote.verse { font-style: italic; }
+.quote figcaption { font-size: 14.5px; color: var(--ink-2); line-height: 1.45; }
+.q-author { font-weight: 600; color: var(--ink); }
+.quote cite { font-style: italic; }
+.q-note { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-3); line-height: 1.45; }
+.q-actions { display: flex; gap: 6px 14px; align-items: center; margin: 8px 0 0 -8px; flex-wrap: wrap; }
+.q-actions a { color: var(--accent); }
+@media (max-width: 600px) {
+  .quote { padding: 14px 14px 12px; }
+  .quote blockquote { font-size: 17px; }
+  .pron-play { min-width: 0; }
+}
 
 /* ---------- Stats ---------- */
 .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--rule); border-left: 1px solid var(--rule); margin-top: 24px; }

@@ -1,0 +1,15 @@
+{
+  "_about": "Words whose pronunciation depends on the part of speech, and words Wiktionary has no transcription for. 'ipa' replaces the extracted IPA; 'audioPos' accepts only recordings labelled with that part of speech; 'lookup' fetches another page (same pronunciation, other spelling).",
+  "attribute": { "ipa": { "uk": "/əˈtrɪb.juːt/", "us": "/əˈtrɪb.juːt/" }, "audioPos": "verb" },
+  "advocate": { "ipa": { "uk": "/ˈæd.və.keɪt/", "us": "/ˈæd.və.keɪt/" }, "audioPos": "verb" },
+  "elaborate": { "ipa": { "uk": "/ɪˈlæb.ə.reɪt/", "us": "/ɪˈlæb.ə.reɪt/" }, "audioPos": "verb" },
+  "articulate": { "ipa": { "uk": "/ɑːˈtɪk.jə.leɪt/", "us": "/ɑːrˈtɪk.jə.leɪt/" }, "audioPos": "verb" },
+  "exploit": { "ipa": { "uk": "/ɪkˈsplɔɪt/", "us": "/ɪkˈsplɔɪt/" }, "audioPos": "verb" },
+  "deliberate": { "ipa": { "uk": "/dɪˈlɪb.ər.ət/", "us": "/dɪˈlɪb.ɚ.ət/" }, "audioPos": "adjective" },
+  "emphasise": { "ipa": { "uk": "/ˈem.fə.saɪz/", "us": "/ˈem.fə.saɪz/" }, "lookup": "emphasize" },
+  "incremental": { "ipa": { "uk": "/ˌɪŋ.krəˈmen.təl/", "us": "/ˌɪŋ.krəˈmen.təl/" } },
+  "unwarranted": { "ipa": { "uk": "/ʌnˈwɒr.ən.tɪd/", "us": "/ʌnˈwɔːr.ən.tɪd/" } },
+  "entrenched": { "ipa": { "uk": "/ɪnˈtrentʃt/", "us": "/ɪnˈtrentʃt/" } },
+  "fragmented": { "ipa": { "uk": "/fræɡˈmen.tɪd/", "us": "/ˈfræɡ.men.tɪd/" } },
+  "inadvertently": { "ipa": { "uk": "/ˌɪn.ədˈvɜː.tənt.li/", "us": "/ˌɪn.ədˈvɝː.tənt.li/" } }
+}

@@ -8,6 +8,8 @@ import { previewIntervals, formatInterval, currentR, newCard, DAY } from './fsrs
 import { gradeTyped, suggestRating, parseExample, hintFor } from './grading.js';
 import * as S from './stats.js';
 import { columns, lines, heatmap } from './charts.js';
+import { initPronunciation, playWord, speakText, sayBtn, pronLine, pronPanel, toggleRecording, hasRecording } from './pronounce.js';
+import { initLiterature, literatureHTML } from './literature.js';
 
 /* ------------------------------------------------------------------ state */
 let state = store.load();
@@ -63,32 +65,8 @@ function exampleHTML(sentence) {
   return p.target ? `${esc(p.before)}<mark>${esc(p.target)}</mark>${esc(p.after)}` : esc(p.plain);
 }
 
-const SPEAKER = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
-const speakBtn = (text) => `<button class="speak" type="button" data-speak="${esc(text)}" aria-label="Pronounce ${esc(text)}" title="Pronounce">${SPEAKER}</button>`;
-
-function pickVoice() {
-  if (!('speechSynthesis' in window)) return null;
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang?.toLowerCase().startsWith('en'));
-  return (
-    voices.find((v) => v.name === state.settings.voice) ||
-    voices.find((v) => /en[-_]GB/i.test(v.lang)) ||
-    voices[0] ||
-    null
-  );
-}
-
-function speak(text) {
-  if (!('speechSynthesis' in window)) return toast('Speech is not available in this browser.');
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const v = pickVoice();
-  if (v) {
-    u.voice = v;
-    u.lang = v.lang;
-  } else u.lang = 'en-GB';
-  u.rate = 0.95;
-  speechSynthesis.speak(u);
-}
+const speak = (text, opts) => speakText(text, opts);
+const LISTEN_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`;
 
 function applyTheme() {
   const t = state.settings.theme;
@@ -107,14 +85,23 @@ function levelTag(level) {
   return `<span class="lv ${esc(level)}">${esc(level)}</span>`;
 }
 
-function entryHTML(w, { compact = false } = {}) {
+function entryHTML(w, { compact = false, pron = true } = {}) {
   const ex = compact ? w.examples.slice(0, 1) : w.examples;
   return `<div class="entry">
     <p class="definition">${esc(w.definition)}</p>
+    ${pron ? `<h4>Pronunciation</h4>${pronPanel(w)}` : ''}
     ${ex.length ? `<h4>In context</h4><ul>${ex.map((e) => `<li>${exampleHTML(e)}</li>`).join('')}</ul>` : ''}
     ${w.collocations.length ? `<h4>Common collocations</h4><ul class="chips">${w.collocations.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
     ${!compact && w.synonyms.length ? `<h4>Similar words</h4><p class="muted" style="margin:0">${w.synonyms.map(esc).join(', ')}</p>` : ''}
   </div>`;
+}
+
+/** Literature beside the card on wide screens; inline (returned) on narrow ones. */
+function literature(w) {
+  const html = literatureHTML(w);
+  const aside = document.getElementById('lit-aside');
+  if (aside) aside.innerHTML = html;
+  return `<div class="lit-inline">${html}</div>`;
 }
 
 function stackHTML(counts, total) {
@@ -142,6 +129,7 @@ const routes = {
   add: viewAdd,
   stats: viewStats,
   method: viewMethod,
+  sounds: viewSounds,
   settings: viewSettings,
 };
 
@@ -151,7 +139,7 @@ function route() {
   keyHandler = null;
   afterRender = null;
   document.querySelectorAll('[data-nav]').forEach((a) => {
-    const active = a.dataset.nav === (name === '' || name === 'study' || name === 'sort' ? 'today' : name === 'word' || name === 'add' ? 'words' : name);
+    const active = a.dataset.nav === (name === '' || name === 'study' || name === 'sort' ? 'today' : name === 'word' || name === 'add' ? 'words' : name === 'sounds' ? 'method' : name);
     if (active) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
@@ -294,6 +282,7 @@ function viewStudy() {
   const mode = item.mode || chooseMode(card, state.settings.exerciseMix, Math.random, w);
   item.mode = mode;
   if (mode === 'choice') return renderChoice(top, w, item);
+  if (mode === 'listen') return renderCloze(top, w, item, true);
   if (mode === 'cloze') return renderCloze(top, w, item);
   return renderRecall(top, w, item);
 }
@@ -332,7 +321,7 @@ function bindRating(w, mode, suggested) {
     recordReview(state, w.id, g, mode, Date.now(), ms);
     session.results.push({ id: w.id, g, mode });
     if (g === 1) session.requeueFailed(w.id, mode);
-    if (state.settings.autoSpeak && g === 1) speak(w.word);
+    if (state.settings.autoSpeak && g === 1) playWord(w);
     nextItem();
   };
   $main.querySelectorAll('.rate button').forEach((b) => b.addEventListener('click', () => commit(Number(b.dataset.g))));
@@ -389,23 +378,24 @@ function bindOptions(onPick) {
 function renderMeet(top, w) {
   const ex = w.examples[0];
   const opts = choiceOptions(w, allWords());
-  render(`<section class="page">${top}
-    <article class="card">
+  render(`<section class="page study">${top}
+    <div class="study-grid"><article class="card">
       <div class="card-meta"><span>New word</span>${levelTag(w.level)}</div>
-      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${speakBtn(w.word)}</div>
-      <div class="pos">${esc(w.pos)}</div>
+      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${sayBtn(w)}</div>
+      <div class="pos">${esc(w.pos)}</div>${pronLine(w)}
       ${ex ? `<p class="sentence">${exampleHTML(ex)}</p>` : ''}
       <p class="prompt">${ex ? 'From the context, what does it most likely mean? Guess if you are unsure.' : 'What do you think it means? Guess if you are unsure.'}</p>
       ${optionsHTML(opts)}
       <div id="after"></div>
-    </article></section>`);
-  if (state.settings.autoSpeak) speak(w.word);
+    </article><aside class="lit-aside" id="lit-aside" aria-label="In literature and history"><p class="lit-wait">Passages from literature and history appear here after you answer.</p></aside></div></section>`);
+  if (state.settings.autoSpeak) playWord(w);
   const optKeys = bindOptions((i) => {
     markOptions(opts, i);
     const right = opts[i].correct;
     document.getElementById('after').innerHTML = `
       <p class="verdict ${right ? 'good' : 'close'}">${right ? 'Well inferred.' : 'Not quite — guessing first still helps you remember the answer.'}</p>
       ${entryHTML(w)}
+      ${literature(w)}
       ${
         state.settings.askForSentence
           ? `<div class="field own-sentence"><label for="own">Use it in a sentence of your own <span class="hint">(optional — producing the word yourself deepens memory)</span></label>
@@ -440,14 +430,14 @@ function renderMeet(top, w) {
 /* Recognition: pick the right definition. */
 function renderChoice(top, w, item) {
   const opts = choiceOptions(w, allWords());
-  render(`<section class="page">${top}
-    <article class="card">
+  render(`<section class="page study">${top}
+    <div class="study-grid"><article class="card">
       <div class="card-meta"><span>${item.retry ? 'Once more' : 'Recognise the meaning'}</span>${levelTag(w.level)}</div>
-      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${speakBtn(w.word)}</div>
-      <div class="pos">${esc(w.pos)}</div>
+      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${sayBtn(w)}</div>
+      <div class="pos">${esc(w.pos)}</div>${pronLine(w)}
       ${optionsHTML(opts)}
       <div id="after"></div>
-    </article></section>`);
+    </article><aside class="lit-aside" id="lit-aside" aria-label="In literature and history"><p class="lit-wait">Passages from literature and history appear here after you answer.</p></aside></div></section>`);
   const optKeys = bindOptions((i) => {
     markOptions(opts, i);
     const right = opts[i].correct;
@@ -455,6 +445,7 @@ function renderChoice(top, w, item) {
     document.getElementById('after').innerHTML = `
       <p class="verdict ${right ? 'good' : 'bad'}">${right ? 'Correct.' : 'Not this time.'}</p>
       ${entryHTML(w, { compact: true })}
+      ${literature(w)}
       ${ratingRow(w, suggested)}`;
     keyHandler = bindRating(w, 'choice', suggested);
   });
@@ -463,19 +454,19 @@ function renderChoice(top, w, item) {
 
 /* Meaning recall: retrieve the meaning, then reveal and rate honestly. */
 function renderRecall(top, w, item) {
-  render(`<section class="page">${top}
-    <article class="card">
+  render(`<section class="page study">${top}
+    <div class="study-grid"><article class="card">
       <div class="card-meta"><span>${item.retry ? 'Once more' : 'Recall the meaning'}</span>${levelTag(w.level)}</div>
-      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${speakBtn(w.word)}</div>
-      <div class="pos">${esc(w.pos)}</div>
+      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${sayBtn(w)}</div>
+      <div class="pos">${esc(w.pos)}</div>${pronLine(w)}
       <p class="prompt" style="margin-top:20px">Say or think of the meaning — and an example — before you reveal it.</p>
       <div class="actions reveal-row" id="reveal"><button class="btn primary" data-act="reveal">Show answer <kbd>Space</kbd></button></div>
       <div id="after"></div>
-    </article></section>`);
-  if (state.settings.autoSpeak) speak(w.word);
+    </article><aside class="lit-aside" id="lit-aside" aria-label="In literature and history"><p class="lit-wait">Passages from literature and history appear here after you answer.</p></aside></div></section>`);
+  if (state.settings.autoSpeak) playWord(w);
   const reveal = () => {
     document.getElementById('reveal').remove();
-    document.getElementById('after').innerHTML = `${entryHTML(w)}${ratingRow(w)}`;
+    document.getElementById('after').innerHTML = `${entryHTML(w)}${literature(w)}${ratingRow(w)}`;
     keyHandler = bindRating(w, 'recall', null);
   };
   $main.querySelector('[data-act="reveal"]').addEventListener('click', reveal);
@@ -488,17 +479,25 @@ function renderRecall(top, w, item) {
 }
 
 /* Productive recall: type the word that fits definition and sentence. */
-function renderCloze(top, w, item) {
+/* Typed recall: from definition + gapped sentence, or (listen) from the spoken word alone. */
+function renderCloze(top, w, item, listen = false) {
   const withGap = w.examples.filter((e) => parseExample(e).target);
   const ex = withGap.length ? withGap[Math.floor(Math.random() * withGap.length)] : null;
-  const p = ex ? parseExample(ex) : { target: w.word };
+  const p = ex && !listen ? parseExample(ex) : { target: w.word };
   const form = p.target;
-  render(`<section class="page">${top}
-    <article class="card">
-      <div class="card-meta"><span>${item.retry ? 'Once more' : 'Produce the word'}</span>${levelTag(w.level)}</div>
-      <p class="prompt">Type the missing word</p>
-      <p class="definition" style="margin-top:0"><span class="pos">${esc(w.pos)}</span> — ${esc(w.definition)}</p>
-      ${ex ? `<p class="sentence">${esc(p.before)}<span class="gap" aria-label="missing word"></span>${esc(p.after)}</p>` : ''}
+  const mode = listen ? 'listen' : 'cloze';
+  render(`<section class="page study">${top}
+    <div class="study-grid"><article class="card">
+      <div class="card-meta"><span>${item.retry ? 'Once more' : listen ? 'Hear and spell' : 'Produce the word'}</span>${levelTag(w.level)}</div>
+      ${
+        listen
+          ? `<p class="prompt">Listen, then type the word you hear</p>
+             <div class="listen-row"><button class="listen-big" type="button" data-say="${esc(w.id)}" aria-label="Play the word">${LISTEN_ICON}<span>Play</span></button>
+             <button class="btn quiet" type="button" data-say="${esc(w.id)}" data-slow="1">Slowly</button></div>`
+          : `<p class="prompt">Type the missing word</p>
+             <p class="definition" style="margin-top:0"><span class="pos">${esc(w.pos)}</span> — ${esc(w.definition)}</p>
+             ${ex ? `<p class="sentence">${esc(p.before)}<span class="gap" aria-label="missing word"></span>${esc(p.after)}</p>` : ''}`
+      }
       <form class="answer-box" autocomplete="off">
         <label class="visually-hidden" for="answer">Your answer</label>
         <input id="answer" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Type the word…" />
@@ -506,11 +505,12 @@ function renderCloze(top, w, item) {
         <button class="btn quiet" type="button" data-act="hint">First letter</button>
       </form>
       <div id="after"></div>
-    </article></section>`);
+    </article><aside class="lit-aside" id="lit-aside" aria-label="In literature and history"><p class="lit-wait">Passages from literature and history appear here after you answer.</p></aside></div></section>`);
   const input = document.getElementById('answer');
   let hintUsed = false;
   let checked = false;
   afterRender = () => input.focus({ preventScroll: true });
+  if (listen) playWord(w);
   $main.querySelector('[data-act="hint"]').addEventListener('click', () => {
     hintUsed = true;
     input.placeholder = hintFor(form);
@@ -529,14 +529,16 @@ function renderCloze(top, w, item) {
     const cls = { correct: 'good', close: 'close', wrong: 'bad' }[res.verdict];
     document.getElementById('after').innerHTML = `
       <p class="verdict ${cls}">${label} <span class="note">${res.note ? esc(res.note) : ''}</span></p>
-      <div class="headword-row" style="margin-top:14px"><h2 class="headword" style="font-size:40px;margin:0">${esc(w.word)}</h2>${speakBtn(w.word)}</div>
+      <div class="headword-row" style="margin-top:14px"><h2 class="headword" style="font-size:40px;margin:0">${esc(w.word)}</h2>${sayBtn(w)}</div>
+      ${pronLine(w)}
       ${ex ? `<p class="sentence">${exampleHTML(ex)}</p>` : ''}
-      ${w.collocations.length ? `<div class="entry"><h4 style="margin-top:0">Common collocations</h4><ul class="chips">${w.collocations.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+      ${entryHTML(w, { compact: true })}
+      ${literature(w)}
       ${ratingRow(w, suggested)}`;
-    if (state.settings.autoSpeak) speak(w.word);
+    if (state.settings.autoSpeak) playWord(w);
     input.blur();
     if (window.innerWidth <= 600) document.getElementById('after').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    keyHandler = bindRating(w, 'cloze', suggested);
+    keyHandler = bindRating(w, mode, suggested);
   });
   keyHandler = null; // the form handles Enter
 }
@@ -622,8 +624,8 @@ function viewSort() {
     <div class="study-top"><a class="btn quiet" href="#/">Stop</a><div class="progress"><span style="width:${Math.round((q.pos / q.items.length) * 100)}%"></span></div><span class="progress-label">${q.pos + 1} / ${q.items.length}</span></div>
     <article class="card">
       <div class="card-meta"><span>Do you know this word?</span>${levelTag(w.level)}</div>
-      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${speakBtn(w.word)}</div>
-      <div class="pos">${esc(w.pos)}</div>
+      <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${sayBtn(w)}</div>
+      <div class="pos">${esc(w.pos)}</div>${pronLine(w)}
       <div id="sort-body">
         <p class="prompt" style="margin-top:22px">Could you explain it and use it correctly?</p>
         <div class="actions reveal-row">
@@ -721,13 +723,13 @@ function viewWord(id) {
   const hist = state.log.filter((e) => e.id === id && e.k === 'rev').reverse();
   const sentences = state.sentences[id] || [];
   const names = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' };
-  const modes = { choice: 'Recognition', recall: 'Meaning recall', cloze: 'Typed recall' };
+  const modes = { choice: 'Recognition', recall: 'Meaning recall', cloze: 'Typed recall', listen: 'Hear and spell' };
   const active = c && ACTIVE.has(c.state);
-  render(`<section class="page">
+  render(`<section class="page wide word-page"><div class="word-grid"><div class="word-main">
     <p class="small"><a href="#/words">All words</a></p>
     <div class="card-meta" style="justify-content:flex-start;gap:16px">${levelTag(w.level)}<span><span class="dot-status ${st}"></span> ${S.STATUS_LABEL[st]}</span></div>
-    <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${speakBtn(w.word)}</div>
-    <div class="pos">${esc(w.pos)}</div>
+    <div class="headword-row"><h1 class="headword">${esc(w.word)}</h1>${sayBtn(w)}</div>
+    <div class="pos">${esc(w.pos)}</div>${pronLine(w)}
     ${entryHTML(w)}
 
     <h2>Your sentences</h2>
@@ -761,7 +763,7 @@ function viewWord(id) {
       ${c ? `<button class="btn danger" data-act="reset">Reset progress</button>` : ''}
       ${w.custom ? `<button class="btn danger" data-act="delete">Delete word</button>` : ''}
     </div>
-  </section>`);
+  </div><aside class="lit-aside word-lit" aria-label="In literature and history">${literatureHTML(w)}</aside></div></section>`);
   const act = (name, fn) => $main.querySelector(`[data-act="${name}"]`)?.addEventListener('click', fn);
   act('known', () => (setCardState(state, id, 'known'), persist(), toast('Marked as known.'), route()));
   act('suspend', () => (setCardState(state, id, 'suspended'), persist(), toast('Paused — it will not appear in sessions.'), route()));
@@ -860,7 +862,7 @@ function viewStats() {
   const breakdown = S.levelBreakdown(words, state.cards);
   const acc = S.accuracyByMode(state.log, now, 30);
   const hard = S.hardestWords(state.cards);
-  const modeNames = { choice: 'Recognition (choose the meaning)', recall: 'Meaning recall (self-rated)', cloze: 'Typed recall (gap-fill)' };
+  const modeNames = { choice: 'Recognition (choose the meaning)', recall: 'Meaning recall (self-rated)', cloze: 'Typed recall (gap-fill)', listen: 'Hear and spell (dictation)' };
 
   if (!state.log.length) {
     render(`<section class="page wide"><h1>Statistics</h1>
@@ -998,6 +1000,84 @@ function drawStatsCharts(now) {
   }
 }
 
+/* ----------------------------------------------------------------- Sounds */
+const VOWEL_KEY = [
+  ['iː', 'iː / i', 'see, fleece', 'ee'],
+  ['ɪ', 'ɪ', 'sit, kit', 'i'],
+  ['e', 'e / ɛ', 'bed, dress', 'e'],
+  ['æ', 'æ', 'cat, trap', 'a'],
+  ['ɑː', 'ɑː / ɑ', 'father, palm', 'ah'],
+  ['ɒ', 'ɒ / ɑ', 'hot, lot', 'o'],
+  ['ɔː', 'ɔː / ɔ', 'law, thought', 'aw'],
+  ['ʊ', 'ʊ', 'put, foot', 'uu'],
+  ['uː', 'uː / u', 'blue, goose', 'oo'],
+  ['ʌ', 'ʌ', 'cup, strut', 'u'],
+  ['ɜː', 'ɜː / ɝ', 'bird, nurse', 'ur'],
+  ['ə', 'ə', 'the “a” in about', 'ə'],
+  ['eɪ', 'eɪ', 'day, face', 'ay'],
+  ['aɪ', 'aɪ', 'my, price', 'ī / eye'],
+  ['ɔɪ', 'ɔɪ', 'boy, choice', 'oy'],
+  ['əʊ', 'əʊ / oʊ', 'go, goat', 'oh'],
+  ['aʊ', 'aʊ', 'now, mouth', 'ow'],
+  ['ɪə', 'ɪə / ɪɹ', 'here, near', 'eer'],
+  ['eə', 'eə / ɛɹ', 'there, square', 'air'],
+  ['ʊə', 'ʊə / ʊɹ', 'tour, cure', 'oor'],
+];
+const CONS_KEY = [
+  ['θ', 'think, thin', 'th'],
+  ['ð', 'this, mother', 'dh'],
+  ['ʃ', 'she, nation', 'sh'],
+  ['ʒ', 'measure, vision', 'zh'],
+  ['tʃ', 'church', 'ch'],
+  ['dʒ', 'judge, gem', 'j'],
+  ['ŋ', 'sing, think', 'ng'],
+  ['j', 'yes, use', 'y'],
+  ['w', 'wet, quick', 'w'],
+  ['ɹ', 'red, very', 'r'],
+];
+
+function viewSounds() {
+  const row = (cells, ex) => `<tr>${cells}<td><button class="btn quiet small" type="button" data-speak="${esc(ex.split(',')[0].replace(/^the “a” in /, ''))}">Listen</button></td></tr>`;
+  render(`<section class="page prose sounds">
+    <p class="small"><a href="#/method">Method</a></p>
+    <h1>How to read the pronunciation</h1>
+    <p class="lede">Each word shows its British and American pronunciation in the International Phonetic Alphabet (IPA), a recording by a native speaker where one exists, and a simple respelling such as <b>ək-NOL-ij</b>.</p>
+
+    <h2>Stress first</h2>
+    <p>In IPA, <span class="ipa">ˈ</span> stands before the syllable with the main stress and <span class="ipa">ˌ</span> before a weaker secondary stress; a dot separates syllables. In the respelling, the stressed syllable is in capitals. Getting the stress right matters more for being understood than perfect vowels: listeners use stress to recognise words, and misplaced stress can make a familiar word unrecognisable (Field, 2005).</p>
+    <p>Stress often moves with the suffix: <i>PHO-tə-graf</i>, <i>fə-TOG-rə-fee</i>, <i>foh-tə-GRAF-ik</i>. Learn each word with its stress.</p>
+
+    <h2>Vowels</h2>
+    <p class="small muted">Where British and American English differ, the table shows both (British / American).</p>
+    <table class="history ipa-table"><thead><tr><th>IPA</th><th>As in</th><th>Respelling</th><th></th></tr></thead><tbody>
+      ${VOWEL_KEY.map(([, sym, ex, resp]) => row(`<td class="ipa">${sym}</td><td>${ex}</td><td><b>${resp}</b></td>`, ex)).join('')}
+    </tbody></table>
+
+    <h2>Consonants that need attention</h2>
+    <p class="small muted">The others (p, b, t, d, k, g, f, v, s, z, h, m, n, l) sound as you would expect.</p>
+    <table class="history ipa-table"><thead><tr><th>IPA</th><th>As in</th><th>Respelling</th><th></th></tr></thead><tbody>
+      ${CONS_KEY.map(([sym, ex, resp]) => row(`<td class="ipa">${sym}</td><td>${ex}</td><td><b>${resp}</b></td>`, ex)).join('')}
+    </tbody></table>
+
+    <h2>Common pitfalls for German speakers</h2>
+    <ul>
+      <li><b>th</b> — put the tongue lightly between the teeth: <i>think</i> /θ/ is not <i>sink</i>, <i>this</i> /ð/ is not <i>dis</i>.</li>
+      <li><b>w and v</b> — /w/ uses rounded lips only, /v/ the teeth on the lower lip: <i>wine</i> versus <i>vine</i>.</li>
+      <li><b>Voiced endings stay voiced</b> — German devoices final consonants, English does not: <i>bad</i> ≠ <i>bat</i>, <i>prize</i> ≠ <i>price</i>. Lengthen the vowel before a voiced ending.</li>
+      <li><b>/æ/ and /e/</b> — <i>bad</i> and <i>bed</i> are different words; open the jaw wider for /æ/.</li>
+      <li><b>Weak syllables</b> — unstressed syllables usually shrink to /ə/: <i>comfortable</i> is <i>KUMF-tə-bəl</i>. Pronouncing every vowel fully sounds foreign.</li>
+      <li><b>st and sp</b> — at the start of a word they are /st/ and /sp/, never “scht” or “schp”: <i>stringent</i>, <i>spurious</i>.</li>
+      <li><b>r</b> — the English r is not rolled or produced in the throat; in British English it is silent unless a vowel follows (<i>far</i>, but <i>far away</i>).</li>
+    </ul>
+
+    <h2>Practise with your own voice</h2>
+    <p>On every word page and after each answer you can record yourself and play your version straight after the native one. Listening and repeating immediately — shadowing — is an established way to improve fluency and intelligibility (Foote &amp; McDonough, 2017; Derwing &amp; Munro, 2015).</p>
+
+    <h2>About the recordings</h2>
+    <p>Recordings are made by native speakers who contributed them to Wikimedia Commons, and each word page names the speaker and licence. Lexis trims the silence and evens out the loudness, so every word plays clearly. Where no recording exists yet, your device’s English voice is used instead. On an iPhone, a better voice makes a real difference: go to Settings → Accessibility → Spoken Content → Voices → English and download an “Enhanced” or “Premium” voice.</p>
+  </section>`);
+}
+
 /* ----------------------------------------------------------------- Method */
 function viewMethod() {
   render(`<section class="page prose">
@@ -1037,7 +1117,10 @@ function viewMethod() {
     <p>Practice that feels harder in the moment — spacing, testing, mixing levels — often leads to better long-term learning (Bjork &amp; Bjork, 2011). Lexis interleaves new words with reviews and mixes levels by default. A modest daily limit on new words keeps reviews manageable, and a short daily session is easier to turn into a habit (Lally et al., 2010). Encountering a word repeatedly over time matters: in one study, ten encounters produced clearly stronger knowledge than fewer (Webb, 2007).</p>
 
     <h2>Pronunciation</h2>
-    <p>Every word can be read aloud with your browser’s built-in English voice, so you learn the spoken form along with the written one. Voice quality depends on your device.</p>
+    <p>Knowing a word includes knowing its spoken form (Nation, 2013). Every word shows British and American IPA, a respelling with the stressed syllable in capitals, and — for most words — recordings by native speakers. You can slow a recording down, and record yourself to compare. A “Hear and spell” exercise asks you to write a word from its sound alone. <a href="#/sounds">How to read the pronunciation</a>.</p>
+
+    <h2>Words in literature and history</h2>
+    <p>Meeting a word in many different contexts deepens knowledge of its meaning and use (Nation, 2013; Webb, 2007). After each answer, Lexis shows up to three passages in which the word appears in classic novels, plays, poems, essays or political speeches — copied word for word from public-domain editions, with author, work, year and a line of context. Some modern words do not occur in older texts; for those no passage is shown rather than an invented one.</p>
 
     <h2>A note on the word list</h2>
     <p>Lexis ships with about 400 words grouped as B2, C1 and C2. The level labels are an editorial estimate based on frequency and typical use in advanced English; they are not taken from an official CEFR list. You can add your own words at any time.</p>
@@ -1045,7 +1128,10 @@ function viewMethod() {
     <h2>References</h2>
     <ol class="refs">
       <li>Bjork, E. L., &amp; Bjork, R. A. (2011). Making things hard on yourself, but in a good way: Creating desirable difficulties to enhance learning. In M. A. Gernsbacher et al. (Eds.), <em>Psychology and the Real World</em> (pp. 56–64). Worth.</li>
+      <li>Derwing, T. M., &amp; Munro, M. J. (2015). <em>Pronunciation Fundamentals: Evidence-based Perspectives for L2 Teaching and Research</em>. John Benjamins.</li>
       <li>Cepeda, N. J., Pashler, H., Vul, E., Wixted, J. T., &amp; Rohrer, D. (2006). Distributed practice in verbal recall tasks: A review and quantitative synthesis. <em>Psychological Bulletin, 132</em>(3), 354–380.</li>
+      <li>Field, J. (2005). Intelligibility and the listener: The role of lexical stress. <em>TESOL Quarterly, 39</em>(3), 399–423.</li>
+      <li>Foote, J. A., &amp; McDonough, K. (2017). Using shadowing with mobile technology to improve L2 pronunciation. <em>Journal of Second Language Pronunciation, 3</em>(1), 34–56.</li>
       <li>Karpicke, J. D., &amp; Roediger, H. L. (2008). The critical importance of retrieval for learning. <em>Science, 319</em>(5865), 966–968.</li>
       <li>Koriat, A., &amp; Bjork, R. A. (2005). Illusions of competence in monitoring one’s knowledge during study. <em>Journal of Experimental Psychology: Learning, Memory, and Cognition, 31</em>(2), 187–194.</li>
       <li>Kornell, N., Hays, M. J., &amp; Bjork, R. A. (2009). Unsuccessful retrieval attempts enhance subsequent learning. <em>Journal of Experimental Psychology: Learning, Memory, and Cognition, 35</em>(4), 989–998.</li>
@@ -1093,8 +1179,11 @@ function viewSettings() {
 
     <div class="settings-group">
       <h2>Sound and appearance</h2>
+      <div class="field"><label>Accent</label>${seg('accent', [['uk', 'British first'], ['us', 'American first']], s.accent || 'uk')}
+        <span class="hint">Which native recording, IPA and respelling are shown first. Both remain available on every word.</span></div>
       <label class="check"><input type="checkbox" id="s-speak" ${s.autoSpeak ? 'checked' : ''}/> Pronounce words automatically</label>
-      <div class="field"><label for="s-voice">Voice</label><select id="s-voice"><option value="">Automatic (British English if available)</option></select></div>
+      <div class="field"><label for="s-voice">Device voice <span class="hint">(used for sentences, passages, and words without a recording)</span></label><select id="s-voice"><option value="">Automatic (best voice for your accent)</option></select>
+        <span class="hint">On iPhone, download a better voice under Settings → Accessibility → Spoken Content → Voices → English (choose “Enhanced” or “Premium”).</span></div>
       <div class="field"><label>Theme</label>${seg('theme', [['system', 'Match system'], ['light', 'Light'], ['dark', 'Dark']], s.theme)}</div>
     </div>
 
@@ -1162,7 +1251,7 @@ function viewSettings() {
   voiceSel.addEventListener('change', () => {
     s.voice = voiceSel.value;
     save();
-    speak('Serendipity');
+    speak('Serendipity', { accent: s.accent });
   });
 
   $main.querySelector('[data-act="install"]')?.addEventListener('click', async () => {
@@ -1230,6 +1319,19 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('click', (e) => {
   const sp = e.target.closest('[data-speak]');
   if (sp) speak(sp.dataset.speak);
+  const say = e.target.closest('[data-say]');
+  if (say) {
+    const w = byId.get(say.dataset.say);
+    if (w) {
+      if (say.dataset.device) speak(w.word, { accent: say.dataset.accent || state.settings.accent, slow: Boolean(say.dataset.slow) });
+      else playWord(w, { accent: say.dataset.accent || null, slow: Boolean(say.dataset.slow) });
+    }
+  }
+  const recBtn = e.target.closest('[data-record]');
+  if (recBtn) {
+    const w = byId.get(recBtn.dataset.record);
+    if (w) toggleRecording(recBtn, w);
+  }
   if (e.target.closest('[data-act="end"]') && session) {
     if (session.results.length) toast('Session ended. Your answers so far are saved.');
     session = null;
@@ -1271,9 +1373,26 @@ window.addEventListener('storage', (e) => {
 // Ask the browser not to clear Lexis's data under storage pressure.
 const persisted = navigator.storage?.persist ? navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => false) : Promise.resolve(false);
 
+async function loadJSON(url) {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(t);
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 applyTheme();
 updateSidebar();
-route();
+Promise.all([loadJSON('data/pronunciation.json'), loadJSON('data/passages.json')]).then(([pron, pass]) => {
+  initPronunciation(pron, () => state.settings, toast);
+  initLiterature(pass);
+  for (const w of WORDS) w.hasAudio = hasRecording(w.id);
+  route();
+});
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -27,13 +27,22 @@ On Android, use Chrome's **Install app** option; on desktop, the install icon in
 - **Successive relearning**: forgotten words come back later in the same session until you get them right
 - **Sort words you already know**, with a quick check so that "I know it" is not just a feeling
 - **Your own sentences** for each word, saved on the word's page
-- **Pronunciation** via the browser's speech engine (British English preferred)
+- **Pronunciation for every word**: British and American IPA, a respelling with the stressed syllable in capitals (e.g. *ək-NOL-ij*), recordings by native speakers (Wikimedia Commons) with slow playback, **record yourself and compare**, a *Hear and spell* dictation exercise, and a guide to reading IPA with pitfalls for German speakers
+- **Words in literature and history**: up to three verbatim passages per word from public-domain classics — novels, Shakespeare, poetry, essays, State of the Union addresses — with author, work, year and a line of context, shown beside the card (desktop) or below it (phone)
 - **Statistics**: words started and mastered, expected recall right now, true retention against your target, streaks, daily reviews, a 14-day forecast, a study calendar, accuracy per exercise type, progress per level and the words that give you most trouble
 - **Add your own words**, browse and search the whole list, pause or reset individual words
 - Works offline once loaded (PWA), keyboard-driven, light and dark themes, responsive down to phone size
 - **Private by design**: all progress lives in your browser's local storage. Export a JSON backup in Settings to keep it safe or move it to another device.
 
 ![Statistics](docs/statistics.png)
+
+## Where the pronunciation and passages come from
+
+Both are built by `scripts/` in GitHub Actions and committed to the repository, so the app works offline and needs no server.
+
+- **IPA** comes from Wiktionary (CC BY-SA 4.0). For six words whose pronunciation depends on the part of speech (e.g. *attribute* as a verb) and six words without a Wiktionary transcription, the IPA is set by hand in `scripts/pronunciation-overrides.json`.
+- **Recordings** are native-speaker recordings from Wikimedia Commons; each word page names the speaker and licence (CC BY-SA, CC BY, CC0 or public domain). The pipeline trims silence and normalises loudness with ffmpeg. Words without a recording fall back to the device's English voice.
+- **Passages** are copied word for word from public-domain editions at Project Gutenberg (about 140 curated works, listed in `scripts/works.js`). Nothing is paraphrased or invented. A manual sense review (`scripts/passage-overrides.json`) keeps out passages that use an older or different meaning — *exploits* as deeds, *a novel* as a book, *tackle* as fishing gear. Some modern words (*benchmark*, *serendipity*) do not occur in older texts; for those the app says so instead of inventing a quotation.
 
 ## The method in brief
 
@@ -49,6 +58,9 @@ On Android, use Chrome's **Install app** option; on desktop, the install icon in
 | Calibrated self-assessment | Automatic checking, suggested ratings, verified "known" words | Koriat & Bjork (2005) |
 | Desirable difficulties | Interleaved levels and new words, effortful retrieval | Bjork & Bjork (2011) |
 | Repeated encounters and habit | Daily limits, streaks, many spaced encounters per word | Webb (2007); Lally et al. (2010) |
+| Spoken form and stress | IPA, stress respelling, native recordings, dictation | Nation (2013); Field (2005) |
+| Shadowing | Record yourself and compare with the native speaker | Foote & McDonough (2017); Derwing & Munro (2015) |
+| Varied contexts | Authentic passages from literature and speeches | Nation (2013); Webb (2007) |
 
 Full references are on the app's **Method** page.
 
@@ -89,6 +101,12 @@ js/session.js         session queue, exercise selection, review bookkeeping
 js/grading.js         typed-answer checking (typos, word forms, British/American spelling)
 js/stats.js           statistics derived from the review log
 js/charts.js          dependency-free SVG charts
+js/phonetics.js       IPA tokenising, syllabification and respelling
+js/pronounce.js       recordings, device-voice fallback, record and compare
+js/literature.js      the literature panel
+data/pronunciation.json, audio/   generated IPA and recordings
+data/passages.json    generated passages from the classics
+scripts/              content pipeline (Wiktionary, Commons, Gutenberg) and its overrides
 js/store.js           local storage, export and import
 data/b2.js, c1.js, c2.js   word lists in a compact one-line-per-word format
 tests/                unit tests
