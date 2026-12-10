@@ -6,6 +6,18 @@ A focused web app for growing your English vocabulary at **B2, C1 and C2** level
 
 ![A new word in a study session](docs/study.png)
 
+## Use it on your iPhone
+
+Lexis is a progressive web app, so it installs straight from Safari — no App Store needed.
+
+1. Open https://maximilian-raven.github.io/lexis-vocabulary/ in **Safari**.
+2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
+3. Start Lexis from its icon. It opens full screen, without browser bars, and works offline.
+
+On the phone, sessions run in a focus mode without the tab bar, and the buttons you need next (Continue, Show answer, the four ratings) stay at the bottom edge within thumb reach. Safari and the installed app keep their progress separately, so install first — or move progress with **Settings → Export backup / Import backup** (on iPhone, Export opens the share sheet, so you can save the file to Files or AirDrop it).
+
+On Android, use Chrome's **Install app** option; on desktop, the install icon in the address bar.
+
 ## Features
 
 - **About 400 words** (B2 132, C1 138, C2 135), each with a definition, two example sentences, common collocations and similar words

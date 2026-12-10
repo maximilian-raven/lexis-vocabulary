@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Square, no transparency: iOS and Android apply their own corner mask. Mark kept inside the central safe zone. -->
+  <rect width="512" height="512" fill="#2445B8"/>
+  <rect x="140" y="292" width="232" height="46" rx="5" fill="#FFD84D"/>
+  <text x="256" y="324" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="250" fill="#FFFFFF">L</text>
+</svg>

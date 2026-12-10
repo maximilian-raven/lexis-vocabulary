@@ -41,6 +41,23 @@ function toast(msg) {
   toast.t = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
+/* ------------------------------------------------------- app & platform */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+let installPrompt = null; // Chrome/Android install event
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+const SHARE_ICON = `<svg class="ni" viewBox="0 0 24 24" aria-label="Share"><path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M8 10.5H6v10h12v-10h-2"/></svg>`;
+function hintDismissed() {
+  try {
+    return localStorage.getItem('lexis.installHint') === 'dismissed';
+  } catch {
+    return false;
+  }
+}
+
 function exampleHTML(sentence) {
   const p = parseExample(sentence);
   return p.target ? `${esc(p.before)}<mark>${esc(p.target)}</mark>${esc(p.after)}` : esc(p.plain);
@@ -138,6 +155,7 @@ function route() {
     if (active) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
+  document.body.classList.toggle('focus', name === 'study' || name === 'sort');
   view(arg ? decodeURIComponent(arg) : undefined);
   if (afterRender) afterRender();
   window.scrollTo(0, 0);
@@ -165,7 +183,17 @@ function viewToday() {
   const dateStr = new Date(now).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const empty = !queue.length;
+  const showInstall = isIOS && !isStandalone() && !hintDismissed();
   render(`<section class="page">
+    ${
+      showInstall
+        ? `<aside class="install-hint">
+            <p><strong>Use Lexis as an app on your iPhone.</strong> Tap ${SHARE_ICON} <em>Share</em> in Safari, then <em>Add to Home Screen</em>. It opens full screen and works offline.</p>
+            <p class="small muted">Safari and the installed app keep progress separately, so install before you start — or move your progress with Export and Import in Settings.</p>
+            <button class="btn quiet" data-act="dismiss-install">Not now</button>
+          </aside>`
+        : ''
+    }
     <div class="today-head"><h1>${esc(dateStr)}</h1></div>
     <p class="lede">${
       empty
@@ -211,6 +239,12 @@ function viewToday() {
     ${LEGEND}
   </section>`);
 
+  $main.querySelector('[data-act="dismiss-install"]')?.addEventListener('click', () => {
+    try {
+      localStorage.setItem('lexis.installHint', 'dismissed');
+    } catch {}
+    $main.querySelector('.install-hint')?.remove();
+  });
   const start = (extra = 0) => startSession(extra);
   $main.querySelector('[data-act="start"]')?.addEventListener('click', () => start());
   $main.querySelector('[data-act="extra"]')?.addEventListener('click', () => start(5));
@@ -282,7 +316,7 @@ function ratingRow(w, suggested = null) {
     ${[1, 2, 3, 4]
       .map(
         (g) => `<button type="button" data-g="${g}" class="${g === suggested ? 'suggested' : ''}">
-          ${names[g]}<small>${g === 1 ? 'see again soon' : formatInterval(ivl[g])}</small></button>`,
+          ${names[g]}<small>${g === 1 ? 'soon' : formatInterval(ivl[g])}</small></button>`,
       )
       .join('')}
   </div>
@@ -501,6 +535,7 @@ function renderCloze(top, w, item) {
       ${ratingRow(w, suggested)}`;
     if (state.settings.autoSpeak) speak(w.word);
     input.blur();
+    if (window.innerWidth <= 600) document.getElementById('after').scrollIntoView({ block: 'start', behavior: 'smooth' });
     keyHandler = bindRating(w, 'cloze', suggested);
   });
   keyHandler = null; // the form handles Enter
@@ -1064,16 +1099,34 @@ function viewSettings() {
     </div>
 
     <div class="settings-group">
+      <h2>Install as an app</h2>
+      ${
+        isStandalone()
+          ? '<p>Lexis is running as an installed app on this device.</p>'
+          : isIOS
+            ? `<ol class="steps"><li>Open this page in <strong>Safari</strong>.</li><li>Tap ${SHARE_ICON} <strong>Share</strong>.</li><li>Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol>
+               <p class="small muted">The app keeps its own progress, separate from Safari. To bring progress across, export a backup here and import it in the app.</p>`
+            : `<p>Install Lexis to open it from your home screen or dock, full screen and offline.</p>
+               ${installPrompt ? '<button class="btn" data-act="install">Install Lexis</button>' : '<p class="small muted">On iPhone: Safari, Share, Add to Home Screen. On Android or desktop Chrome: the install icon in the address bar or the browser menu.</p>'}`
+      }
+    </div>
+
+    <div class="settings-group">
       <h2>Your data</h2>
       <div class="actions">
         <button class="btn" data-act="export">Export backup</button>
         <label class="btn" for="s-import">Import backup</label><input id="s-import" type="file" accept="application/json,.json" hidden />
         <button class="btn danger" data-act="reset">Reset all progress</button>
       </div>
+      <p class="small muted" id="persist-note"></p>
       <p class="small muted">${plural(state.log.length, 'logged event')}, ${plural(Object.keys(state.cards).length, 'word')} with progress, ${plural(state.custom.length, 'custom word')}.</p>
     </div>
   </section>`);
 
+  persisted.then((ok) => {
+    const el = document.getElementById('persist-note');
+    if (el) el.textContent = ok ? 'This browser has agreed to keep Lexis’s data permanently.' : 'Browsers can clear website data that is rarely used. Regular study and an occasional backup keep your progress safe.';
+  });
   const save = () => (persist(), toast('Settings saved.'));
   const bindRange = (id, out, key, fmt, parse) => {
     const el = document.getElementById(id);
@@ -1112,11 +1165,28 @@ function viewSettings() {
     speak('Serendipity');
   });
 
-  $main.querySelector('[data-act="export"]').addEventListener('click', () => {
+  $main.querySelector('[data-act="install"]')?.addEventListener('click', async () => {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => null);
+    installPrompt = null;
+    route();
+  });
+  $main.querySelector('[data-act="export"]').addEventListener('click', async () => {
+    const name = `lexis-backup-${dayKey(Date.now())}.json`;
     const blob = new Blob([store.exportJSON(state)], { type: 'application/json' });
+    // On iPhone the share sheet lets you save the backup to Files or send it to another device.
+    const file = typeof File === 'function' ? new File([blob], name, { type: 'application/json' }) : null;
+    if (file && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'Lexis backup' });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `lexis-backup-${dayKey(Date.now())}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -1197,6 +1267,9 @@ window.addEventListener('storage', (e) => {
     if (!session) route();
   }
 });
+
+// Ask the browser not to clear Lexis's data under storage pressure.
+const persisted = navigator.storage?.persist ? navigator.storage.persisted().then((p) => p || navigator.storage.persist()).catch(() => false) : Promise.resolve(false);
 
 applyTheme();
 updateSidebar();

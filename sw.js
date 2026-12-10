@@ -1,5 +1,5 @@
 // Offline support: network first (always fresh when online), cache as fallback.
-const CACHE = 'lexis-v1';
+const CACHE = 'lexis-v2';
 const CORE = [
   './',
   'index.html',
@@ -17,6 +17,8 @@ const CORE = [
   'data/c2.js',
   'manifest.webmanifest',
   'icons/icon.svg',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
 ];
 
 self.addEventListener('install', (e) => {
